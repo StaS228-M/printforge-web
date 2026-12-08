@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="uk" xmlns:th="http://www.thymeleaf.org" th:fragment="page(title, message)">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="${title + ' · PrintForge'}"></title>
+  <link rel="icon" type="image/svg+xml" th:href="@{/img/logo.svg}">
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body class="failure-body">
+<main class="panel failure-panel">
+  <a th:href="@{/}" class="failure-brand"><img th:src="@{/img/logo.svg}" width="36" height="36" alt="">PrintForge</a>
+  <h1 th:text="${title}"></h1><p th:text="${message}"></p>
+  <a class="button primary" th:href="@{/}">На головну</a>
+</main>
+</body>
+</html>

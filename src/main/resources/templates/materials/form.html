@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="uk" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/shell :: layout('Матеріал', ~{::main})}">
+<body>
+<main id="main" tabindex="-1">
+  <a class="back-link" th:href="@{/materials}">← Матеріали</a>
+  <div class="page-head"><h1 th:text="${materialId == null ? 'Новий матеріал' : 'Редагувати матеріал'}"></h1></div>
+  <form class="form-panel" method="post" th:object="${materialInput}"
+        th:action="${materialId == null} ? @{/materials} : @{/materials/{id}/edit(id=${materialId})}">
+    <div class="notice warning" role="alert" th:if="${#fields.hasGlobalErrors()}">
+      <p th:each="error : ${#fields.globalErrors()}" th:text="${error}"></p>
+    </div>
+    <label for="name">Назва</label><input id="name" th:field="*{name}" required maxlength="80">
+    <p class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+    <div class="form-columns">
+      <div><label for="stockGrams">Залишок, г</label><input id="stockGrams" th:field="*{stockGrams}" type="number" min="0" max="10000000" required>
+        <p class="field-error" th:if="${#fields.hasErrors('stockGrams')}" th:errors="*{stockGrams}"></p></div>
+      <div><label for="pricePerKg">Ціна, грн/кг</label><input id="pricePerKg" th:field="*{pricePerKg}" type="number" min="1" max="1000000" step="0.01" required>
+        <p class="field-error" th:if="${#fields.hasErrors('pricePerKg')}" th:errors="*{pricePerKg}"></p></div>
+    </div>
+    <fieldset class="compatibility"><legend>Сумісні принтери</legend>
+      <p th:if="${printers.empty}"><a th:href="@{/printers/new}">Додайте принтер</a>, щоб задати сумісність.</p>
+      <label th:each="printer : ${printers}"><input type="checkbox" th:field="*{printerIds}" th:value="${printer.id}">
+        <span th:text="${printer.name}"></span></label>
+      <p class="field-error" th:if="${#fields.hasErrors('printerIds')}" th:errors="*{printerIds}"></p>
+    </fieldset>
+    <div class="form-actions"><button class="button primary" type="submit">Зберегти</button>
+      <a class="button secondary" th:href="@{/materials}">Назад</a></div>
+  </form>
+  <details class="delete-material" th:if="${materialId != null}"><summary>Видалення матеріалу</summary>
+    <form class="confirmation" method="post" th:action="@{/materials/{id}/delete(id=${materialId})}">
+      <p>Видалити можна матеріал, відсутній в історії замовлень.</p>
+      <button class="button danger" type="submit">Видалити матеріал</button></form>
+  </details>
+</main>
+</body>
+</html>

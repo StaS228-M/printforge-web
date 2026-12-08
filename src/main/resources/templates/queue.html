@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="uk" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/shell :: layout('Черга друку', ~{::main})}">
+<body>
+<main id="main" tabindex="-1">
+  <div class="page-head"><div><h1>Черга друку</h1><p>Відкрийте замовлення, щоб призначити принтер або завершити друк.</p></div>
+    <a class="button secondary" th:href="@{/printers}">Стан принтерів</a></div>
+  <div th:replace="~{fragments/orders :: listing('/queue', true)}"></div>
+</main>
+</body>
+</html>

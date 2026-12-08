@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="uk" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/shell :: layout('Огляд', ~{::main})}">
+<body>
+<main id="main" tabindex="-1">
+  <section class="hero">
+    <div class="hero-content">
+      <h1 th:text="${viewer.operator ? 'Огляд майстерні' : 'Мої замовлення'}"></h1>
+      <p th:text="${viewer.operator ? 'Робота в черзі, активні завдання й стан обладнання.' : 'Подайте замовлення та стежте за станом друку.'}"></p>
+    </div>
+    <a class="button primary" th:href="@{/orders/new}"><svg aria-hidden="true"><use th:href="@{/img/icons.svg#plus}"></use></svg>Нове замовлення</a>
+  </section>
+  <div class="summary" aria-label="Замовлення за станом">
+    <a class="summary-item" th:href="@{/orders(status='PENDING')}">
+      <svg aria-hidden="true"><use th:href="@{/img/icons.svg#queue}"></use></svg>
+      <span class="summary-copy"><span>У черзі</span><strong th:text="${overview.queued}"></strong></span>
+    </a>
+    <a class="summary-item" th:href="@{/orders(status='IN_PROGRESS')}">
+      <svg aria-hidden="true"><use th:href="@{/img/icons.svg#printer}"></use></svg>
+      <span class="summary-copy"><span>Друкуються</span><strong th:text="${overview.printing}"></strong></span>
+    </a>
+    <a class="summary-item" th:href="@{/orders(status='COMPLETED')}">
+      <svg aria-hidden="true"><use th:href="@{/img/icons.svg#check}"></use></svg>
+      <span class="summary-copy"><span>Завершені</span><strong th:text="${overview.completed}"></strong></span>
+    </a>
+    <a class="summary-item" th:if="${viewer.operator}" th:href="@{/printers}">
+      <svg aria-hidden="true"><use th:href="@{/img/icons.svg#layers}"></use></svg>
+      <span class="summary-copy"><span>Вільні принтери</span><strong th:text="${freePrinters + ' / ' + printers.size()}"></strong></span>
+    </a>
+  </div>
+  <section class="section" aria-labelledby="recent-title">
+    <div class="section-head"><h2 id="recent-title">Останні замовлення</h2><a class="text-link" th:href="@{/orders}">Усі замовлення <svg aria-hidden="true"><use th:href="@{/img/icons.svg#arrow}"></use></svg></a></div>
+    <p th:if="${overview.recent.empty}" class="empty">Тут з’являться подані замовлення.</p>
+    <th:block th:unless="${overview.recent.empty}">
+      <div th:replace="~{fragments/orders :: table(${overview.recent}, ${viewer.operator})}"></div>
+    </th:block>
+  </section>
+</main>
+</body>
+</html>

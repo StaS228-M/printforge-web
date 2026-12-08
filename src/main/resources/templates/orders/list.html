@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="uk" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/shell :: layout('Замовлення', ~{::main})}">
+<body>
+<main id="main" tabindex="-1">
+  <div class="page-head"><h1 th:text="${viewer.operator ? 'Замовлення' : 'Мої замовлення'}"></h1>
+    <a class="button primary" th:href="@{/orders/new}"><svg aria-hidden="true"><use th:href="@{/img/icons.svg#plus}"></use></svg>Нове замовлення</a></div>
+  <div th:replace="~{fragments/orders :: listing('/orders', false)}"></div>
+</main>
+</body>
+</html>

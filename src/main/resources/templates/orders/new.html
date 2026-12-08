@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="uk" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/shell :: layout('Нове замовлення', ~{::main})}">
+<body>
+<main id="main" tabindex="-1">
+  <a class="back-link" th:href="@{/orders}">← Замовлення</a>
+  <div class="page-head"><div><h1>Нове замовлення</h1><p>Вкажіть деталь, матеріал та орієнтовну масу.</p></div></div>
+  <form th:replace="~{fragments/orders :: orderForm('/orders', 'Подати замовлення')}"></form>
+</main>
+</body>
+</html>

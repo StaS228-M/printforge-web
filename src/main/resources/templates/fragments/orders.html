@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="uk" xmlns:th="http://www.thymeleaf.org">
+<body>
+<span th:fragment="status(state)" class="status" th:attr="data-state=${state.name()}" th:text="${state.label}"></span>
+<div th:fragment="table(items, showOwner)" class="table-frame" tabindex="0" role="region" aria-label="Таблиця замовлень">
+  <table class="orders-table">
+    <thead><tr>
+      <th scope="col">Замовлення</th>
+      <th scope="col" th:if="${showOwner}">Клієнт</th>
+      <th scope="col">Стан</th>
+      <th scope="col">Вартість</th>
+      <th scope="col">Створено</th>
+    </tr></thead>
+    <tbody>
+    <tr th:each="item : ${items}">
+      <th scope="row"><a th:href="@{/orders/{id}(id=${item.id})}" th:text="${item.title}"></a>
+        <span class="row-meta" th:text="${'#' + item.id + ' · ' + item.materialName}"></span></th>
+      <td th:if="${showOwner}" th:text="${item.ownerName}"></td>
+      <td><span th:replace="~{fragments/orders :: status(${item.status})}"></span></td>
+      <td class="tabular nowrap" th:text="${@webFormat.money(item.price)}"></td>
+      <td class="quiet nowrap"><time th:attr="datetime=${item.createdAt}" th:text="${@webFormat.date(item.createdAt)}"></time></td>
+    </tr>
+    </tbody>
+  </table>
+</div>
+<div th:fragment="listing(url, queue)">
+  <form class="filters" method="get" th:action="@{${url}}" role="search" aria-label="Пошук замовлень">
+    <label>Пошук<input type="search" name="q" maxlength="100" th:value="${query}" placeholder="Назва, клієнт або матеріал"></label>
+    <label>Стан<select name="status">
+      <option th:unless="${queue}" value="">Усі стани</option>
+      <option th:each="state : ${statuses}" th:value="${state}" th:text="${state.label}" th:selected="${state == selectedStatus}"></option>
+    </select></label>
+    <button class="button secondary" type="submit"><svg aria-hidden="true"><use th:href="@{/img/icons.svg#search}"></use></svg>Знайти</button>
+    <a class="reset-link" th:if="${!query.empty or selectedStatus != null}" th:href="@{${url}}">Скинути</a>
+  </form>
+  <p class="results-label" th:unless="${results.empty}" th:text="${'Знайдено: ' + results.totalElements}"></p>
+  <div th:if="${results.empty}" class="empty">
+    <h2>Замовлень не знайдено</h2>
+    <p>Змініть параметри пошуку або створіть замовлення.</p>
+    <a class="button secondary" th:href="@{/orders/new}">Створити замовлення</a>
+  </div>
+  <th:block th:unless="${results.empty}">
+    <div th:replace="~{::table(${results.content}, ${viewer.operator})}"></div>
+  </th:block>
+  <nav th:if="${results.totalPages > 1 or results.number > 0}" class="pagination" aria-label="Сторінки замовлень">
+    <a class="button secondary" th:if="${results.hasPrevious()}" th:href="@{${url}(q=${query}, status=${selectedStatus}, page=${results.number - 1})}">Назад</a>
+    <span th:text="${'Сторінка ' + (results.number + 1) + ' із ' + results.totalPages}" th:if="${results.totalPages > results.number}"></span>
+    <a class="button secondary" th:if="${results.hasNext()}" th:href="@{${url}(q=${query}, status=${selectedStatus}, page=${results.number + 1})}">Далі</a>
+  </nav>
+</div>
+<form th:fragment="orderForm(url, buttonText)" class="form-panel" th:action="@{${url}}" th:object="${orderInput}" method="post">
+  <div class="notice warning" role="alert" th:if="${#fields.hasGlobalErrors()}">
+    <p th:each="error : ${#fields.globalErrors()}" th:text="${error}"></p>
+  </div>
+  <label for="title">Назва замовлення</label>
+  <input id="title" th:field="*{title}" maxlength="100" required
+         th:attr="aria-invalid=${#fields.hasErrors('title')},aria-describedby=${#fields.hasErrors('title') ? 'title-error' : null}">
+  <p id="title-error" class="field-error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}"></p>
+  <label for="description">Опис <span class="quiet">(за бажанням)</span></label>
+  <textarea id="description" th:field="*{description}" rows="4" maxlength="1200" placeholder="Розмір деталі, кількість, вимоги до друку"></textarea>
+  <p class="field-error" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></p>
+  <div class="form-columns">
+    <div>
+      <label for="materialId">Матеріал</label>
+      <select id="materialId" th:field="*{materialId}" required
+              th:attr="aria-invalid=${#fields.hasErrors('materialId')},aria-describedby=${#fields.hasErrors('materialId') ? 'material-error' : null}">
+        <option value="">Оберіть матеріал</option>
+        <option th:each="material : ${materials}" th:value="${material.id}"
+                th:text="${material.name + ' · ' + @webFormat.money(material.pricePerKg) + '/кг'}"></option>
+      </select>
+      <p id="material-error" class="field-error" th:if="${#fields.hasErrors('materialId')}" th:errors="*{materialId}"></p>
+    </div>
+    <div>
+      <label for="grams">Маса, г</label>
+      <input id="grams" th:field="*{grams}" type="number" min="1" max="20000" step="1" required
+             th:attr="aria-invalid=${#fields.hasErrors('grams')},aria-describedby=${#fields.hasErrors('grams') ? 'grams-error' : null}">
+      <p id="grams-error" class="field-error" th:if="${#fields.hasErrors('grams')}" th:errors="*{grams}"></p>
+    </div>
+  </div>
+  <p class="quiet form-hint">Сума розраховується за масою і ціною вибраного матеріалу.</p>
+  <div class="form-actions"><button class="button primary" type="submit" th:text="${buttonText}"></button>
+    <a class="button secondary" th:href="${orderId == null} ? @{/orders} : @{/orders/{id}(id=${orderId})}">Назад</a></div>
+</form>
+</body>
+</html>

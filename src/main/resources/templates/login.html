@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="uk" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#182824">
+  <title>Вхід · PrintForge</title>
+  <link rel="icon" type="image/svg+xml" th:href="@{/img/logo.svg}">
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body class="login-body">
+<main class="sign-in">
+  <div class="sign-in-brand">
+    <img th:src="@{/img/logo.svg}" alt="" width="48" height="48">
+    <p class="wordmark">PrintForge</p>
+    <p>Замовлення для майстерні 3D-друку</p>
+  </div>
+  <div class="sign-in-form">
+    <h1>Вхід до PrintForge</h1>
+    <p class="notice warning" role="alert" th:if="${param.error}">Не вдалося увійти. Перевірте електронну пошту та пароль.</p>
+    <p class="notice" role="status" th:if="${param.logout}">Ви вийшли з облікового запису.</p>
+    <form th:action="@{/login}" method="post">
+      <label for="username">Електронна пошта</label>
+      <input id="username" type="email" name="username" autocomplete="username" required>
+      <label for="password">Пароль</label>
+      <input id="password" type="password" name="password" autocomplete="current-password" required>
+      <button class="button primary" type="submit">Увійти <svg aria-hidden="true"><use th:href="@{/img/icons.svg#arrow}"></use></svg></button>
+    </form>
+  </div>
+</main>
+</body>
+</html>

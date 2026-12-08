@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="uk" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/shell :: layout('Новий принтер', ~{::main})}">
+<body>
+<main id="main" tabindex="-1">
+  <a class="back-link" th:href="@{/printers}">← Принтери</a>
+  <div class="page-head"><h1>Новий принтер</h1></div>
+  <form class="form-panel" method="post" th:action="@{/printers}" th:object="${printerInput}">
+    <p class="notice warning" role="alert" th:if="${#fields.hasGlobalErrors()}" th:text="${#fields.globalErrors()[0]}"></p>
+    <label for="name">Назва принтера</label><input id="name" th:field="*{name}" required maxlength="80">
+    <p class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+    <div class="form-actions"><button class="button primary" type="submit">Додати принтер</button>
+      <a class="button secondary" th:href="@{/printers}">Назад</a></div>
+  </form>
+</main>
+</body>
+</html>

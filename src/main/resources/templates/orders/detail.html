@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="uk" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/shell :: layout('Замовлення', ~{::main})}">
+<body>
+<main id="main" tabindex="-1">
+  <a class="back-link" th:href="@{/orders}">← Усі замовлення</a>
+  <div class="page-head detail-head">
+    <div><h1 th:text="${order.title}"></h1>
+      <p><span th:text="${'Замовлення #' + order.id + ' · ' + order.ownerName + ' · '}"></span>
+        <time th:attr="datetime=${order.createdAt}" th:text="${@webFormat.date(order.createdAt)}"></time></p>
+    </div>
+    <span th:replace="~{fragments/orders :: status(${order.status})}"></span>
+  </div>
+  <div class="detail-grid">
+    <section class="panel">
+      <h2>Параметри друку</h2>
+      <dl class="facts">
+        <div><dt>Матеріал</dt><dd th:text="${order.materialName}"></dd></div>
+        <div><dt>Маса</dt><dd th:text="${@webFormat.grams(order.grams)}"></dd></div>
+        <div><dt>Вартість</dt><dd th:text="${@webFormat.money(order.price)}"></dd></div>
+      </dl>
+      <p class="description" th:if="${!order.description.empty}" th:text="${order.description}"></p>
+    </section>
+    <section class="panel" th:if="${job != null or (viewer.operator and order.status.name() == 'PENDING')}">
+      <h2>Завдання друку</h2>
+      <dl class="facts" th:if="${job != null}">
+        <div><dt>Принтер</dt><dd th:text="${job.printerName}"></dd></div>
+        <div><dt>Початок</dt><dd th:text="${@webFormat.date(job.startedAt)}"></dd></div>
+        <div th:if="${job.finishedAt != null}"><dt>Закінчення</dt><dd th:text="${@webFormat.date(job.finishedAt)}"></dd></div>
+      </dl>
+      <form th:if="${viewer.operator and order.status.name() == 'IN_PROGRESS'}" th:action="@{/orders/{id}/complete(id=${order.id})}" method="post">
+        <button class="button primary" type="submit">Завершити друк</button>
+      </form>
+      <th:block th:if="${availablePrinters != null}">
+        <p th:if="${availablePrinters.empty}" class="quiet">Зараз немає вільних сумісних принтерів.</p>
+        <form class="start-form" th:unless="${availablePrinters.empty}" th:action="@{/orders/{id}/start(id=${order.id})}" method="post">
+          <label for="printerId">Вільний сумісний принтер</label>
+          <select id="printerId" name="printerId" required><option value="">Оберіть принтер</option>
+            <option th:each="printer : ${availablePrinters}" th:value="${printer.id}" th:text="${printer.name}"></option></select>
+          <button class="button primary" type="submit">Запустити друк</button>
+        </form>
+      </th:block>
+    </section>
+  </div>
+  <div class="detail-actions" th:if="${order.status.name() == 'PENDING' or (viewer.operator and order.status.name() == 'IN_PROGRESS')}">
+    <a th:if="${order.status.name() == 'PENDING'}" class="button secondary" th:href="@{/orders/{id}/edit(id=${order.id})}">Редагувати</a>
+    <details><summary>Скасування й видалення</summary><div class="confirmation">
+      <form th:action="@{/orders/{id}/cancel(id=${order.id})}" method="post">
+        <p th:if="${order.status.name() == 'IN_PROGRESS'}">Використаний матеріал залишиться списаним.</p>
+        <button class="button danger" type="submit">Скасувати замовлення</button></form>
+      <form th:if="${order.status.name() == 'PENDING'}" th:action="@{/orders/{id}/delete(id=${order.id})}" method="post">
+        <button class="button danger" type="submit">Видалити замовлення</button></form>
+    </div></details>
+  </div>
+</main>
+</body>
+</html>

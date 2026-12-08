@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="uk" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/shell :: layout('Матеріали', ~{::main})}">
+<body>
+<main id="main" tabindex="-1">
+  <div class="page-head"><div><h1>Матеріали</h1><p>Залишки, ціни й сумісність із принтерами.</p></div>
+    <a class="button primary" th:href="@{/materials/new}"><svg aria-hidden="true"><use th:href="@{/img/icons.svg#plus}"></use></svg>Додати матеріал</a></div>
+  <p th:if="${materials.empty}" class="empty">Додайте матеріал, щоб приймати замовлення.</p>
+  <div class="table-frame" tabindex="0" role="region" aria-label="Таблиця матеріалів" th:unless="${materials.empty}">
+    <table><thead><tr><th scope="col">Матеріал</th><th scope="col">Залишок</th><th scope="col">Ціна за кг</th><th scope="col">Принтери</th></tr></thead>
+      <tbody><tr th:each="material : ${materials}">
+        <th scope="row"><a th:href="@{/materials/{id}/edit(id=${material.id})}" th:text="${material.name}"></a></th>
+        <td th:text="${@webFormat.grams(material.stockGrams)}"></td>
+        <td th:text="${@webFormat.money(material.pricePerKg)}"></td>
+        <td th:text="${material.printerIds.size()}"></td>
+      </tr></tbody>
+    </table>
+  </div>
+</main>
+</body>
+</html>

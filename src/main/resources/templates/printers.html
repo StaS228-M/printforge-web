@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="uk" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/shell :: layout('Принтери', ~{::main})}">
+<body>
+<main id="main" tabindex="-1">
+  <div class="page-head"><div><h1>Принтери</h1><p>Доступність та сумісні матеріали для кожного принтера.</p></div>
+    <a class="button primary" th:href="@{/printers/new}"><svg aria-hidden="true"><use th:href="@{/img/icons.svg#plus}"></use></svg>Додати принтер</a></div>
+  <p th:if="${printers.empty}" class="empty">Додайте принтер, щоб запустити перше замовлення.</p>
+  <ul class="printer-list" th:unless="${printers.empty}">
+    <li th:each="printer : ${printers}" class="panel printer">
+      <svg aria-hidden="true"><use th:href="@{/img/icons.svg#printer}"></use></svg>
+      <div><h2 th:text="${printer.name}"></h2>
+        <p class="quiet" th:text="${printer.materials.empty ? 'Сумісних матеріалів ще немає' : #strings.listJoin(printer.materials, ', ')}"></p></div>
+      <span class="status" th:attr="data-state=${printer.busy ? 'IN_PROGRESS' : 'COMPLETED'}"
+            th:text="${printer.busy ? 'Зайнятий' : 'Вільний'}"></span>
+    </li>
+  </ul>
+</main>
+</body>
+</html>
