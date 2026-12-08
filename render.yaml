@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: printforge-web
+    runtime: docker
+    region: frankfurt
+    plan: free
+    autoDeployTrigger: checksPass
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: dev
+      - key: SERVER_FORWARD_HEADERS_STRATEGY
+        value: framework
+      - key: SERVER_SERVLET_SESSION_COOKIE_SECURE
+        value: "true"
+      - key: SPRING_THYMELEAF_CACHE
+        value: "true"
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:MaxRAMPercentage=55.0 -XX:+UseSerialGC"
+      - key: PRINTFORGE_DEMO_PASSWORD
+        generateValue: true
+      - key: RENDER_DATABASE_URL
+        fromDatabase:
+          name: printforge-db
+          property: connectionString
+      - key: DB_USER
+        fromDatabase:
+          name: printforge-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: printforge-db
+          property: password
+
+databases:
+  - name: printforge-db
+    region: frankfurt
+    plan: free
+    postgresMajorVersion: "18"
+    ipAllowList: []

@@ -47,16 +47,20 @@ public class CatalogService {
         return view(materials.save(material));
     }
 
-    /** Changes inventory and pricing while serializing with stock consumption. */
+    /** Changes inventory and pricing, rejecting a stale snapshot when a version is supplied. */
     @Transactional
     public MaterialView updateMaterial(long id, MaterialInput input) {
         Material material = lockMaterial(id);
+        if (input.version() != null && input.version() != material.getVersion()) {
+            throw conflict("Матеріал змінився після відкриття форми. Відкрийте картку знову й перевірте залишок.");
+        }
         String name = input.name().strip();
         if (materials.existsByNameIgnoreCaseAndIdNot(name, id)) {
             throw conflict("Матеріал із такою назвою вже є");
         }
         material.updateInventory(name, input.stockGrams(), input.pricePerKg());
         setCompatibility(material, input.printerIds());
+        materials.flush();
         return view(material);
     }
 
@@ -128,6 +132,7 @@ public class CatalogService {
 
     private static MaterialView view(Material material) {
         List<Long> ids = material.getPrinters().stream().map(Printer::getId).sorted().toList();
-        return new MaterialView(material.getId(), material.getName(), material.getStockGrams(), material.getPricePerKg(), ids);
+        return new MaterialView(material.getId(), material.getName(), material.getStockGrams(),
+                material.getPricePerKg(), ids, material.getVersion());
     }
 }

@@ -15,9 +15,9 @@ spring:
     locations: classpath:db/migration
   mvc:
     problemdetails:
-      enabled: false
+      enabled: true
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${SERVER_PORT:${PORT:8080}}
   error:
     include-message: never
     include-stacktrace: never

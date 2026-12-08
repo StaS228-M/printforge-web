@@ -191,7 +191,7 @@ class WorkshopController {
 
     @GetMapping("/materials/new")
     String newMaterial(Model model) {
-        model.addAttribute("materialInput", new MaterialInput(null, null, null, List.of()));
+        model.addAttribute("materialInput", new MaterialInput(null, null, null, List.of(), null));
         return materialForm(model, null);
     }
 
@@ -199,7 +199,8 @@ class WorkshopController {
     String editMaterial(@PathVariable long id, Model model) {
         MaterialView material = catalog.material(id);
         model.addAttribute("materialInput",
-                new MaterialInput(material.name(), material.stockGrams(), material.pricePerKg(), material.printerIds()));
+                new MaterialInput(material.name(), material.stockGrams(), material.pricePerKg(),
+                        material.printerIds(), material.version()));
         return materialForm(model, id);
     }
 
@@ -277,11 +278,15 @@ class WorkshopController {
 
     private String saveMaterial(Long id, MaterialInput input, BindingResult binding, Model model,
                                 RedirectAttributes redirect) {
+        if (id != null && input.version() == null) {
+            binding.reject("material.version", "Відкрийте картку матеріалу знову, щоб отримати поточний залишок.");
+        }
         if (binding.hasErrors()) {
             return materialForm(model, id);
         }
         List<Long> printerIds = input.printerIds() == null ? List.of() : input.printerIds();
-        MaterialInput form = new MaterialInput(input.name(), input.stockGrams(), input.pricePerKg(), printerIds);
+        MaterialInput form = new MaterialInput(input.name(), input.stockGrams(), input.pricePerKg(),
+                printerIds, input.version());
         try {
             if (id == null) {
                 catalog.createMaterial(form);

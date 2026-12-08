@@ -1,6 +1,8 @@
 package ua.edu.ldubgd.printforge.api;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -15,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestControllerAdvice(basePackageClasses = OrderApiController.class)
+@Order(Ordered.HIGHEST_PRECEDENCE)
 class ApiProblems {
     @ExceptionHandler(WorkshopException.class)
     ProblemDetail workshop(WorkshopException error) {

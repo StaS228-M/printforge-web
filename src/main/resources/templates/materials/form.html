@@ -6,6 +6,7 @@
   <div class="page-head"><h1 th:text="${materialId == null ? 'Новий матеріал' : 'Редагувати матеріал'}"></h1></div>
   <form class="form-panel" method="post" th:object="${materialInput}"
         th:action="${materialId == null} ? @{/materials} : @{/materials/{id}/edit(id=${materialId})}">
+    <input th:if="${materialId != null}" type="hidden" th:field="*{version}">
     <div class="notice warning" role="alert" th:if="${#fields.hasGlobalErrors()}">
       <p th:each="error : ${#fields.globalErrors()}" th:text="${error}"></p>
     </div>

@@ -43,6 +43,9 @@ public class OrderService {
 
     /** Returns a stable, role-scoped page with optional free-text and status filters. */
     public Page<OrderView> list(Actor actor, String query, OrderStatus status, Pageable page) {
+        if (page.getOffset() > Integer.MAX_VALUE) {
+            throw badRequest("Номер сторінки перевищує допустиме значення.");
+        }
         Pageable recent = PageRequest.of(page.getPageNumber(), page.getPageSize(), RECENT_FIRST);
         String term = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
         return orders.search(actor.email(), actor.operator(), term, status == null,

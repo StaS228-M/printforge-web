@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 
 import java.math.BigDecimal;
@@ -132,6 +133,14 @@ class OrderServiceTest {
                 .isInstanceOfSatisfying(WorkshopException.class,
                         error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
         verifyNoInteractions(orders, jobs);
+    }
+
+    @Test
+    void rejectsOffsetBeyondJpaIntegerLimit() {
+        assertThatThrownBy(() -> service.list(CUSTOMER, "", null, PageRequest.of(Integer.MAX_VALUE, 12)))
+                .isInstanceOfSatisfying(WorkshopException.class,
+                        error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
+        verifyNoInteractions(orders);
     }
 
     @Test

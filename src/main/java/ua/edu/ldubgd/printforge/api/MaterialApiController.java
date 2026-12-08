@@ -49,6 +49,8 @@ class MaterialApiController {
 
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Оновити матеріал і сумісність. Доступно оператору")
+    @ApiResponse(responseCode = "200", description = "Матеріал оновлено", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "409", description = "Дані змінилися після читання або назва зайнята")
     MaterialView update(@PathVariable long id, @Valid @RequestBody MaterialInput input) {
         return catalog.updateMaterial(id, input);
     }

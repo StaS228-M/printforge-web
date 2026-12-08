@@ -100,6 +100,14 @@ class WorkshopApiTest {
     }
 
     @Test
+    void unknownApiRouteUsesProblemDetails() throws Exception {
+        mvc.perform(get("/api/unknown").with(customer()).accept(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
     void busyPrinterReturnsConflict() throws Exception {
         when(orders.start(any(), eq(32L), eq(4L))).thenThrow(WorkshopException.conflict("Принтер зараз зайнятий"));
         mvc.perform(post("/api/orders/32/job/start").with(operator()).contentType(MediaType.APPLICATION_JSON)
@@ -115,7 +123,7 @@ class WorkshopApiTest {
 
     @Test
     void catalogCanBeReadByCustomer() throws Exception {
-        when(catalog.materials()).thenReturn(List.of(new MaterialView(4L, "PLA", 120, BigDecimal.TEN, List.of())));
+        when(catalog.materials()).thenReturn(List.of(new MaterialView(4L, "PLA", 120, BigDecimal.TEN, List.of(), 0L)));
         mvc.perform(get("/api/materials").with(customer()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].stockGrams").value(120));
     }

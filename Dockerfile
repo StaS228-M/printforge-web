@@ -9,6 +9,7 @@ FROM eclipse-temurin:21-jre
 WORKDIR /app
 RUN groupadd --system printforge && useradd --system --gid printforge printforge
 COPY --from=build /workspace/target/printforge-1.0.0.jar /app/printforge.jar
+COPY --chmod=755 deploy/start.sh /app/start.sh
 USER printforge
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "/app/printforge.jar"]
+ENTRYPOINT ["/app/start.sh"]

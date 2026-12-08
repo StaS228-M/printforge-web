@@ -46,6 +46,7 @@ class OrderApiController {
 
     @GetMapping("/{id}")
     @Operation(summary = "Переглянути замовлення")
+    @ApiResponse(responseCode = "200", description = "Дані замовлення", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "404", description = "Замовлення немає або воно належить іншому клієнту")
     OrderView find(Authentication auth, @PathVariable long id) {
         return orders.get(actor(auth), id);
@@ -62,6 +63,7 @@ class OrderApiController {
 
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Оновити замовлення в черзі")
+    @ApiResponse(responseCode = "200", description = "Замовлення оновлено", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "409", description = "Поточний стан не дозволяє редагування")
     OrderView update(Authentication auth, @PathVariable long id, @Valid @RequestBody OrderInput input) {
         return orders.update(actor(auth), id, input);
@@ -83,6 +85,7 @@ class OrderApiController {
 
     @GetMapping("/{id}/job")
     @Operation(summary = "Переглянути завдання друку")
+    @ApiResponse(responseCode = "200", description = "Дані завдання друку", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "404", description = "Завдання ще не створено або воно недоступне")
     JobView job(Authentication auth, @PathVariable long id) {
         return orders.job(actor(auth), id);

@@ -9,16 +9,18 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static ua.edu.ldubgd.printforge.workshop.OrderStatus.*;
 import static ua.edu.ldubgd.printforge.workshop.WorkshopDtos.*;
 
 @DataJpaTest(showSql = false, properties = {"spring.jpa.hibernate.ddl-auto=create-drop", "spring.flyway.enabled=false"})
-@Import(OrderService.class)
+@Import({OrderService.class, CatalogService.class})
 class WorkshopRepositoryTest {
     @Autowired private AccountRepository accounts;
     @Autowired private OrderRepository orders;
@@ -27,6 +29,7 @@ class WorkshopRepositoryTest {
     @Autowired private JobRepository jobs;
     @Autowired private EntityManager em;
     @Autowired private OrderService service;
+    @Autowired private CatalogService catalog;
 
     private Account client;
     private Account otherClient;
@@ -103,6 +106,25 @@ class WorkshopRepositoryTest {
         em.flush();
         em.clear();
         assertThat(materials.findById(materialId).orElseThrow().getStockGrams()).isEqualTo(440);
+    }
+
+    @Test
+    void rejectsAnInventoryFormOpenedBeforeStockWasConsumed() {
+        PrintOrder order = addOrder(client, "Накладка", PENDING);
+        long printerId = prusa.getId();
+        MaterialView before = catalog.material(pla.getId());
+        service.start(new Actor("operator@example.test", true), order.id, printerId);
+        em.flush();
+        em.clear();
+
+        MaterialView afterStart = catalog.material(before.id());
+        assertThat(afterStart.stockGrams()).isEqualTo(before.stockGrams() - order.grams);
+        assertThat(afterStart.version()).isGreaterThan(before.version());
+        MaterialInput staleForm = new MaterialInput(before.name(), before.stockGrams(), before.pricePerKg(),
+                before.printerIds(), before.version());
+        assertThatThrownBy(() -> catalog.updateMaterial(before.id(), staleForm))
+                .isInstanceOfSatisfying(WorkshopException.class,
+                        error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.CONFLICT));
     }
 
     private PrintOrder addOrder(Account account, String title, OrderStatus status) {

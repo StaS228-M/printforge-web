@@ -1,6 +1,8 @@
 package ua.edu.ldubgd.printforge.web;
 
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.ui.Model;
@@ -11,6 +13,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import ua.edu.ldubgd.printforge.workshop.WorkshopException;
 
 @ControllerAdvice(basePackageClasses = WorkshopController.class)
+@Order(Ordered.HIGHEST_PRECEDENCE)
 class WebErrors {
     @ExceptionHandler(WorkshopException.class)
     String workshop(WorkshopException error, Model model, HttpServletResponse response) {

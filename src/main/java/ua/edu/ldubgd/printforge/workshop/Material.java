@@ -20,6 +20,10 @@ public class Material {
     @Column(nullable = false, precision = 10, scale = 2)
     BigDecimal pricePerKg;
 
+    @Version
+    @Column(nullable = false)
+    long version;
+
     @ManyToMany
     @JoinTable(name = "printer_materials", joinColumns = @JoinColumn(name = "material_id"),
             inverseJoinColumns = @JoinColumn(name = "printer_id"))
@@ -37,6 +41,7 @@ public class Material {
     public String getName() { return name; }
     public int getStockGrams() { return stockGrams; }
     public BigDecimal getPricePerKg() { return pricePerKg; }
+    public long getVersion() { return version; }
     public Set<Printer> getPrinters() { return printers; }
 
     public void consume(int grams) {

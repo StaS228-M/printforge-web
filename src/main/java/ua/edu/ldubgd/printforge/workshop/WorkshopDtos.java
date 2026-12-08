@@ -28,9 +28,11 @@ public final class WorkshopDtos {
             @NotNull(message = "Введіть ціну") @DecimalMin(value = "1", message = "Мінімум 1 грн/кг")
             @DecimalMax(value = "1000000", message = "Максимум 1 000 000 грн/кг")
             @Digits(integer = 7, fraction = 2, message = "До двох знаків після коми") BigDecimal pricePerKg,
-            List<@NotNull @Positive Long> printerIds) {}
+            List<@NotNull @Positive Long> printerIds,
+            @PositiveOrZero Long version) {}
 
-    public record MaterialView(Long id, String name, int stockGrams, BigDecimal pricePerKg, List<Long> printerIds) {}
+    public record MaterialView(Long id, String name, int stockGrams, BigDecimal pricePerKg,
+                               List<Long> printerIds, long version) {}
     public record PrinterView(Long id, String name, boolean busy, List<String> materials) {}
     public record JobView(Long id, Long printerId, String printerName, Instant startedAt, Instant finishedAt) {}
     public record StartInput(@NotNull(message = "Оберіть принтер") @Positive Long printerId) {}
