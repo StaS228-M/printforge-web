@@ -8,10 +8,16 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ua.edu.ldubgd.printforge.workshop.OrderEvent.Kind;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.List;
 import java.util.Locale;
 
 import static ua.edu.ldubgd.printforge.workshop.OrderStatus.*;
@@ -29,15 +35,17 @@ public class OrderService {
     private final MaterialRepository materials;
     private final PrinterRepository printers;
     private final JobRepository jobs;
+    private final OrderEventRepository events;
     private final Clock clock;
 
     OrderService(OrderRepository orders, AccountRepository accounts, MaterialRepository materials,
-                 PrinterRepository printers, JobRepository jobs, Clock clock) {
+                 PrinterRepository printers, JobRepository jobs, OrderEventRepository events, Clock clock) {
         this.orders = orders;
         this.accounts = accounts;
         this.materials = materials;
         this.printers = printers;
         this.jobs = jobs;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -63,14 +71,32 @@ public class OrderService {
         return view(visible(actor, orders.findDetailedById(id).orElseThrow(OrderService::missing)));
     }
 
+    /** Returns the visible order's timeline, including known milestones for orders that predate event recording. */
+    public List<OrderEventView> history(Actor actor, long id) {
+        OrderView order = get(actor, id);
+        List<OrderEvent> recorded = events.findByOrderIdOrderByOccurredAtAscIdAsc(id);
+        EnumSet<Kind> recordedKinds = EnumSet.noneOf(Kind.class);
+        recorded.forEach(event -> recordedKinds.add(event.kind));
+        if (recordedKinds.contains(Kind.CREATED)) {
+            return recorded.stream().map(OrderService::view).toList();
+        }
+
+        List<OrderEventView> history = legacyMilestones(order, recordedKinds);
+        recorded.stream().map(OrderService::view).forEach(history::add);
+        history.sort(Comparator.comparing(OrderEventView::occurredAt,
+                Comparator.nullsLast(Comparator.naturalOrder())));
+        return List.copyOf(history);
+    }
+
     /** Submits a pending order and snapshots the calculated cost. */
     @Transactional
     public OrderView create(Actor actor, OrderInput input) {
-        Account owner = accounts.findByEmailIgnoreCase(actor.email())
-                .orElseThrow(() -> forbidden("Обліковий запис недоступний"));
+        Account owner = accountFor(actor);
         PrintOrder order = new PrintOrder(owner, clock.instant());
         applyInput(order, input);
-        return view(orders.save(order));
+        orders.save(order);
+        record(actor, order, Kind.CREATED, materialSnapshot(order), order.createdAt);
+        return view(order);
     }
 
     /** Edits a pending order and recalculates its cost with the selected material price. */
@@ -79,6 +105,7 @@ public class OrderService {
         PrintOrder order = lock(actor, id);
         require(order, PENDING, "Редагувати можна лише замовлення в черзі");
         applyInput(order, input);
+        record(actor, order, Kind.UPDATED, materialSnapshot(order), clock.instant());
         return view(order);
     }
 
@@ -94,13 +121,19 @@ public class OrderService {
     @Transactional
     public OrderView cancel(Actor actor, long id) {
         PrintOrder order = lock(actor, id);
+        Instant timestamp = clock.instant();
+        String detail = "Скасовано до запуску друку.";
         if (order.status == IN_PROGRESS) {
             requireOperator(actor);
-            findJob(id).finishedAt = clock.instant();
+            PrintJob job = findJob(id);
+            job.finishedAt = timestamp;
+            detail = "Друк на принтері %s зупинено. Списання матеріалу збережено."
+                    .formatted(job.printer.getName());
         } else {
             require(order, PENDING, "Скасувати можна лише замовлення в черзі або в друці");
         }
         order.status = CANCELLED;
+        record(actor, order, Kind.CANCELLED, detail, timestamp);
         log.info("Order {} cancelled", id);
         return view(order);
     }
@@ -134,6 +167,8 @@ public class OrderService {
         material.consume(order.grams);
         order.status = IN_PROGRESS;
         PrintJob job = jobs.save(new PrintJob(order, printer, clock.instant()));
+        record(actor, order, Kind.STARTED, "На принтері %s списано %d г матеріалу."
+                .formatted(printer.getName(), order.grams), job.startedAt);
         log.info("Order {} started on printer {}, {} g consumed", id, printerId, order.grams);
         return view(job);
     }
@@ -147,6 +182,8 @@ public class OrderService {
         PrintJob job = findJob(id);
         job.finishedAt = clock.instant();
         order.status = COMPLETED;
+        record(actor, order, Kind.COMPLETED, "Принтер %s звільнено.".formatted(job.printer.getName()),
+                job.finishedAt);
         log.info("Order {} completed", id);
         return view(job);
     }
@@ -163,6 +200,43 @@ public class OrderService {
         order.grams = input.grams();
         order.price = material.getPricePerKg().multiply(BigDecimal.valueOf(input.grams()))
                 .movePointLeft(3).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private List<OrderEventView> legacyMilestones(OrderView order, EnumSet<Kind> recordedKinds) {
+        List<OrderEventView> milestones = new ArrayList<>();
+        milestones.add(milestone(Kind.CREATED, "Дата створення з картки замовлення.", order.createdAt()));
+        if (order.status() == PENDING) {
+            return milestones;
+        }
+
+        PrintJob job = jobs.findByOrderId(order.id()).orElse(null);
+        if (job != null && !recordedKinds.contains(Kind.STARTED)) {
+            milestones.add(milestone(Kind.STARTED, "Призначений принтер %s.".formatted(job.printer.getName()),
+                    job.startedAt));
+        }
+        if (order.status() == COMPLETED && !recordedKinds.contains(Kind.COMPLETED)) {
+            milestones.add(milestone(Kind.COMPLETED, "Стан з картки замовлення.",
+                    job == null ? null : job.finishedAt));
+        }
+        if (order.status() == CANCELLED && !recordedKinds.contains(Kind.CANCELLED)) {
+            milestones.add(milestone(Kind.CANCELLED, "Стан з картки замовлення.",
+                    job == null ? null : job.finishedAt));
+        }
+        return milestones;
+    }
+
+    private void record(Actor actor, PrintOrder order, Kind kind, String detail, Instant timestamp) {
+        Account author = order.owner.getEmail().equals(actor.email()) ? order.owner : accountFor(actor);
+        events.save(new OrderEvent(order, kind, detail, author, timestamp));
+    }
+
+    private Account accountFor(Actor actor) {
+        return accounts.findByEmailIgnoreCase(actor.email())
+                .orElseThrow(() -> forbidden("Обліковий запис недоступний"));
+    }
+
+    private static String materialSnapshot(PrintOrder order) {
+        return "Матеріал %s, маса %d г.".formatted(order.material.getName(), order.grams);
     }
 
     private PrintOrder lock(Actor actor, long id) {
@@ -204,5 +278,13 @@ public class OrderService {
 
     private static JobView view(PrintJob job) {
         return new JobView(job.id, job.printer.getId(), job.printer.getName(), job.startedAt, job.finishedAt);
+    }
+
+    private static OrderEventView view(OrderEvent event) {
+        return new OrderEventView(event.kind.title, event.detail, event.actorName, event.occurredAt);
+    }
+
+    private static OrderEventView milestone(Kind kind, String detail, Instant timestamp) {
+        return new OrderEventView(kind.title, detail, null, timestamp);
     }
 }

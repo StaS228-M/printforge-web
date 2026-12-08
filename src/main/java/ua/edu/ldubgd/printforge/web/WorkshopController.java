@@ -27,10 +27,12 @@ class WorkshopController {
     private static final int PAGE_SIZE = 8;
     private final OrderService orders;
     private final CatalogService catalog;
+    private final WebFormat format;
 
-    WorkshopController(OrderService orders, CatalogService catalog) {
+    WorkshopController(OrderService orders, CatalogService catalog, WebFormat format) {
         this.orders = orders;
         this.catalog = catalog;
+        this.format = format;
     }
 
     @ModelAttribute
@@ -52,8 +54,11 @@ class WorkshopController {
         model.addAttribute("overview", orders.overview(visitor));
         if (visitor.operator()) {
             List<PrinterView> printers = catalog.printers();
+            List<OrderView> waiting = orders.list(visitor, "", PENDING, PageRequest.of(0, 4)).getContent();
             model.addAttribute("printers", printers);
             model.addAttribute("freePrinters", printers.stream().filter(printer -> !printer.busy()).count());
+            model.addAttribute("waiting", waiting);
+            model.addAttribute("queueSignals", DispatchReadiness.forOrders(waiting, catalog.materials(), printers, format));
         }
         return "dashboard";
     }
@@ -70,7 +75,11 @@ class WorkshopController {
     String queue(Authentication auth, @RequestParam(defaultValue = "") String q,
                  @RequestParam(defaultValue = "PENDING") OrderStatus status,
                  @RequestParam(defaultValue = "0") int page, Model model) {
-        orderList(auth, q, status, page, model);
+        Page<OrderView> results = orderList(auth, q, status, page, model);
+        if (status == PENDING && results.hasContent()) {
+            model.addAttribute("queueSignals", DispatchReadiness.forOrders(
+                    results.getContent(), catalog.materials(), catalog.printers(), format));
+        }
         return "queue";
     }
 
@@ -79,8 +88,12 @@ class WorkshopController {
         Actor visitor = actor(auth);
         OrderView order = orders.get(visitor, id);
         model.addAttribute("order", order);
+        model.addAttribute("events", orders.history(visitor, id).reversed());
         if (order.status() == PENDING && visitor.operator()) {
-            model.addAttribute("availablePrinters", catalog.availablePrinters(order.materialId()));
+            List<PrinterView> available = catalog.availablePrinters(order.materialId());
+            model.addAttribute("availablePrinters", available);
+            model.addAttribute("readiness", DispatchReadiness.inspect(order,
+                    catalog.material(order.materialId()), DispatchReadiness.freeIds(available), format));
         }
         if (order.status() != PENDING) {
             try {
@@ -259,7 +272,7 @@ class WorkshopController {
         return "redirect:/printers";
     }
 
-    private void orderList(Authentication auth, String query, OrderStatus status, int page, Model model) {
+    private Page<OrderView> orderList(Authentication auth, String query, OrderStatus status, int page, Model model) {
         if (page < 0 || query.length() > 100) {
             throw WorkshopException.badRequest("Уточніть параметри пошуку.");
         }
@@ -268,6 +281,7 @@ class WorkshopController {
         model.addAttribute("query", query);
         model.addAttribute("selectedStatus", status);
         model.addAttribute("statuses", OrderStatus.values());
+        return results;
     }
 
     private String orderForm(Model model, Long id) {

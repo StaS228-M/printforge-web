@@ -1,10 +1,67 @@
 <!doctype html>
 <html lang="uk" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/shell :: layout('Черга друку', ~{::main})}">
 <body>
-<main id="main" tabindex="-1">
-  <div class="page-head"><div><h1>Черга друку</h1><p>Відкрийте замовлення, щоб призначити принтер або завершити друк.</p></div>
-    <a class="button secondary" th:href="@{/printers}">Стан принтерів</a></div>
-  <div th:replace="~{fragments/orders :: listing('/queue', true)}"></div>
+<main id="main" class="queue-page" tabindex="-1">
+  <header class="queue-head">
+    <h1>Черга друку</h1>
+    <a class="button secondary" th:href="@{/printers}"><svg aria-hidden="true"><use th:href="@{/img/icons.svg#printer}"></use></svg>Стан принтерів</a>
+  </header>
+
+  <div class="queue-tools">
+    <nav class="queue-states" aria-label="Стан замовлень">
+      <a th:each="state : ${statuses}" th:href="@{/queue(status=${state},q=${query})}"
+         th:attr="aria-current=${state == selectedStatus ? 'page' : null}" th:text="${state.label}"></a>
+    </nav>
+    <form class="queue-search" method="get" th:action="@{/queue}" role="search" aria-label="Пошук у черзі">
+      <input type="hidden" name="status" th:value="${selectedStatus}">
+      <label for="queue-search">Пошук</label>
+      <input id="queue-search" type="search" name="q" maxlength="100" th:value="${query}" placeholder="Назва, клієнт або матеріал">
+      <button class="button secondary" type="submit"><svg aria-hidden="true"><use th:href="@{/img/icons.svg#search}"></use></svg>Знайти</button>
+    </form>
+  </div>
+
+  <div class="queue-summary">
+    <p class="results-label" th:text="${'Знайдено: ' + results.totalElements}"></p>
+    <a th:if="${!query.empty}" th:href="@{/queue(status=${selectedStatus})}">Очистити пошук</a>
+  </div>
+
+  <div class="empty" th:if="${results.empty}">
+    <h2>Замовлень не знайдено</h2>
+    <p th:if="${!query.empty}">Спробуйте іншу назву, матеріал або ім’я клієнта.</p>
+    <p th:unless="${!query.empty}">Замовлення з’являться тут після переходу в цей стан.</p>
+    <a class="button secondary" th:href="@{/orders/new}">Створити замовлення</a>
+  </div>
+
+  <ul class="queue-jobs" role="list" th:unless="${results.empty}">
+    <li th:each="item : ${results.content}" th:with="signal=${queueSignals == null ? null : queueSignals[item.id]}">
+      <a class="queue-job" th:href="@{/orders/{id}(id=${item.id})}">
+        <span class="queue-id" th:text="${'#' + item.id}"></span>
+        <span class="queue-job-copy">
+          <strong th:text="${item.title}"></strong>
+          <span th:text="${item.ownerName + ' · ' + item.materialName}"></span>
+        </span>
+        <span class="queue-measurements">
+          <span th:text="${@webFormat.grams(item.grams)}"></span>
+          <span aria-hidden="true"> · </span>
+          <span th:text="${@webFormat.money(item.price)}"></span>
+        </span>
+        <time class="queue-date" th:attr="datetime=${item.createdAt}" th:text="${@webFormat.date(item.createdAt)}"></time>
+        <svg aria-hidden="true"><use th:href="@{/img/icons.svg#arrow}"></use></svg>
+        <span class="dispatch-signal queue-signal" th:if="${signal != null}" th:attr="data-state=${signal.tone}">
+          <span class="dispatch-signal-label" th:text="${signal.label}"></span>
+          <span class="dispatch-signal-detail" th:text="${signal.detail}"></span>
+        </span>
+      </a>
+    </li>
+  </ul>
+
+  <nav th:if="${results.totalPages > 1 or results.number > 0}" class="pagination" aria-label="Сторінки черги">
+    <a class="button secondary" th:if="${results.hasPrevious()}"
+       th:href="@{/queue(q=${query},status=${selectedStatus},page=${results.number - 1})}">Назад</a>
+    <span th:if="${results.totalPages > results.number}" th:text="${'Сторінка ' + (results.number + 1) + ' із ' + results.totalPages}"></span>
+    <a class="button secondary" th:if="${results.hasNext()}"
+       th:href="@{/queue(q=${query},status=${selectedStatus},page=${results.number + 1})}">Далі</a>
+  </nav>
 </main>
 </body>
 </html>

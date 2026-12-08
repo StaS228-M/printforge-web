@@ -32,6 +32,7 @@ class OrderServiceTest {
     @Mock private AccountRepository accounts;
     @Mock private PrinterRepository printers;
     @Mock private JobRepository jobs;
+    @Mock private OrderEventRepository events;
 
     private OrderService service;
     private Material material;
@@ -41,7 +42,7 @@ class OrderServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new OrderService(orders, accounts, materials, printers, jobs, Clock.fixed(TIME, ZoneOffset.UTC));
+        service = new OrderService(orders, accounts, materials, printers, jobs, events, Clock.fixed(TIME, ZoneOffset.UTC));
         owner = new Account(CUSTOMER.email(), "Клієнт", "{disabled}", Role.CUSTOMER);
         material = new Material("PLA", 300, new BigDecimal("912.25"));
         material.id = 8L;
@@ -63,6 +64,8 @@ class OrderServiceTest {
         assertThat(result.title()).isEqualTo("Корпус");
         assertThat(result.price()).isEqualByComparingTo("159.64");
         assertThat(result.status()).isEqualTo(PENDING);
+        verify(events).save(argThat(event -> event.kind == OrderEvent.Kind.CREATED
+                && event.actorName.equals("Клієнт") && event.occurredAt.equals(TIME)));
     }
 
     @Test
@@ -71,7 +74,7 @@ class OrderServiceTest {
         assertConflict(() -> service.start(OPERATOR, 7L, 9L), "не підтримує");
         assertThat(material.stockGrams).isEqualTo(300);
         assertThat(order.status).isEqualTo(PENDING);
-        verifyNoInteractions(jobs);
+        verifyNoInteractions(jobs, events);
     }
 
     @Test
@@ -81,6 +84,7 @@ class OrderServiceTest {
         when(jobs.existsByPrinterIdAndFinishedAtIsNull(9L)).thenReturn(true);
         assertConflict(() -> service.start(OPERATOR, 7L, 9L), "зайнятий");
         verify(jobs, never()).save(any());
+        verifyNoInteractions(events);
         assertThat(material.stockGrams).isEqualTo(300);
     }
 
@@ -91,12 +95,14 @@ class OrderServiceTest {
         material.stockGrams = 100;
         assertConflict(() -> service.start(OPERATOR, 7L, 9L), "недостатньо");
         verify(jobs, never()).save(any());
+        verifyNoInteractions(events);
         assertThat(material.stockGrams).isEqualTo(100);
     }
 
     @Test
     void oneStartConsumesStockAndRetryDoesNotConsumeAgain() {
         pendingJobFixtures();
+        withOperatorAccount();
         when(materials.supports(8L, 9L)).thenReturn(true);
         when(jobs.save(any(PrintJob.class))).thenAnswer(call -> call.getArgument(0));
         JobView job = service.start(OPERATOR, 7L, 9L);
@@ -106,12 +112,15 @@ class OrderServiceTest {
         assertConflict(() -> service.start(OPERATOR, 7L, 9L), "вибуло");
         assertThat(material.stockGrams).isEqualTo(125);
         verify(jobs, times(1)).save(any());
+        verify(events, times(1)).save(argThat(event -> event.kind == OrderEvent.Kind.STARTED
+                && event.actorName.equals("Оператор") && event.occurredAt.equals(TIME)));
     }
 
     @Test
     void completionClosesJobAndMarksOrderComplete() {
         order.status = IN_PROGRESS;
         PrintJob job = activeJob();
+        withOperatorAccount();
         assertThat(service.complete(OPERATOR, 7L).finishedAt()).isEqualTo(TIME);
         assertThat(job.finishedAt).isEqualTo(TIME);
         assertThat(order.status).isEqualTo(COMPLETED);
@@ -121,6 +130,7 @@ class OrderServiceTest {
     void cancellationAfterStartClosesJobWithoutRestoringStock() {
         order.status = IN_PROGRESS;
         PrintJob job = activeJob();
+        withOperatorAccount();
 
         assertThat(service.cancel(OPERATOR, 7L).status()).isEqualTo(CANCELLED);
         assertThat(job.finishedAt).isEqualTo(TIME);
@@ -149,6 +159,20 @@ class OrderServiceTest {
         assertThatThrownBy(() -> service.get(new Actor("other@printforge.test", false), 7L))
                 .isInstanceOfSatisfying(WorkshopException.class,
                         error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
+    @Test
+    void anotherCustomerCannotLoadAnOrdersHistory() {
+        when(orders.findDetailedById(7L)).thenReturn(Optional.of(order));
+        assertThatThrownBy(() -> service.history(new Actor("other@printforge.test", false), 7L))
+                .isInstanceOfSatisfying(WorkshopException.class,
+                        error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.NOT_FOUND));
+        verifyNoInteractions(events, jobs);
+    }
+
+    private void withOperatorAccount() {
+        when(accounts.findByEmailIgnoreCase(OPERATOR.email()))
+                .thenReturn(Optional.of(new Account(OPERATOR.email(), "Оператор", "{disabled}", Role.OPERATOR)));
     }
 
     private void pendingJobFixtures() {

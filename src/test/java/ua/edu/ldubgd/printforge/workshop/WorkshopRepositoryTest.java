@@ -10,6 +10,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.test.context.transaction.TestTransaction;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -27,12 +28,14 @@ class WorkshopRepositoryTest {
     @Autowired private MaterialRepository materials;
     @Autowired private PrinterRepository printers;
     @Autowired private JobRepository jobs;
+    @Autowired private OrderEventRepository events;
     @Autowired private EntityManager em;
     @Autowired private OrderService service;
     @Autowired private CatalogService catalog;
 
     private Account client;
     private Account otherClient;
+    private Actor operator;
     private Material pla;
     private Printer prusa;
 
@@ -40,6 +43,8 @@ class WorkshopRepositoryTest {
     void fixtures() {
         client = accounts.save(new Account("client@example.test", "Марко", "{disabled}", Role.CUSTOMER));
         otherClient = accounts.save(new Account("other@example.test", "Дарина", "{disabled}", Role.CUSTOMER));
+        Account staff = accounts.save(new Account("operator@example.test", "Олена", "{disabled}", Role.OPERATOR));
+        operator = new Actor(staff.getEmail(), true);
         pla = new Material("PLA", 500, new BigDecimal("900.00"));
         prusa = printers.save(new Printer("Prusa"));
         pla.printers.add(prusa);
@@ -101,7 +106,7 @@ class WorkshopRepositoryTest {
         em.flush();
         em.clear();
 
-        JobView job = service.start(new Actor("operator@example.test", true), orderId, printerId);
+        JobView job = service.start(operator, orderId, printerId);
         assertThat(job.printerId()).isEqualTo(printerId);
         em.flush();
         em.clear();
@@ -113,7 +118,7 @@ class WorkshopRepositoryTest {
         PrintOrder order = addOrder(client, "Накладка", PENDING);
         long printerId = prusa.getId();
         MaterialView before = catalog.material(pla.getId());
-        service.start(new Actor("operator@example.test", true), order.id, printerId);
+        service.start(operator, order.id, printerId);
         em.flush();
         em.clear();
 
@@ -125,6 +130,80 @@ class WorkshopRepositoryTest {
         assertThatThrownBy(() -> catalog.updateMaterial(before.id(), staleForm))
                 .isInstanceOfSatisfying(WorkshopException.class,
                         error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.CONFLICT));
+    }
+
+    @Test
+    void recordsCreatedEditedStartedAndCompletedEventsWithTheActualActors() {
+        Actor customer = new Actor(client.getEmail(), false);
+        long orderId = service.create(customer, new OrderInput("Тримач", null, pla.id, 50)).id();
+        service.update(operator, orderId, new OrderInput("Новий тримач", "Опис", pla.id, 70));
+        service.start(operator, orderId, prusa.id);
+        service.complete(operator, orderId);
+        em.flush();
+        em.clear();
+
+        var timeline = service.history(customer, orderId);
+        assertThat(timeline).extracting(OrderEventView::title)
+                .containsExactly("Замовлення створено", "Замовлення оновлено", "Друк розпочато", "Друк завершено");
+        assertThat(timeline).extracting(OrderEventView::actorName).containsExactly("Марко", "Олена", "Олена", "Олена");
+        assertThat(timeline).extracting(OrderEventView::occurredAt).doesNotContainNull().isSorted();
+        assertThat(timeline.get(2).detail()).contains("Prusa", "70 г");
+        assertThat(service.history(operator, orderId)).isEqualTo(timeline);
+    }
+
+    @Test
+    void capturesCancellationAndPreservesLegacyMilestonesAfterTheNextAction() {
+        PrintOrder order = addOrder(client, "Підставка", IN_PROGRESS);
+        order.createdAt = Instant.parse("2020-12-08T08:00:00Z");
+        Instant started = order.createdAt.plusSeconds(60);
+        jobs.save(new PrintJob(order, prusa, started));
+        service.cancel(operator, order.id);
+        em.flush();
+        em.clear();
+
+        var timeline = service.history(operator, order.id);
+        assertThat(timeline).extracting(OrderEventView::title)
+                .containsExactly("Замовлення створено", "Друк розпочато", "Замовлення скасовано");
+        assertThat(timeline).extracting(OrderEventView::actorName).containsExactly(null, null, "Олена");
+        assertThat(timeline.get(1).occurredAt()).isEqualTo(started);
+        assertThat(timeline.get(2).detail()).contains("Prusa");
+        assertThat(events.findByOrderIdOrderByOccurredAtAscIdAsc(order.id)).hasSize(1);
+    }
+
+    @Test
+    void legacyCancellationBeforePrintingKeepsItsUnknownTimestamp() {
+        PrintOrder order = addOrder(client, "Тримач для кабелів", CANCELLED);
+        var timeline = service.history(operator, order.id);
+        assertThat(timeline).extracting(OrderEventView::title)
+                .containsExactly("Замовлення створено", "Замовлення скасовано");
+        assertThat(timeline).extracting(OrderEventView::occurredAt).containsExactly(order.createdAt, null);
+        assertThat(timeline).extracting(OrderEventView::actorName).containsOnlyNulls();
+    }
+
+    @Test
+    void deletesPendingOrdersAndTheirEventsTogether() {
+        Actor customer = new Actor(client.getEmail(), false);
+        long orderId = service.create(customer, new OrderInput("Корпус", null, pla.id, 50)).id();
+        assertThat(events.findByOrderIdOrderByOccurredAtAscIdAsc(orderId)).hasSize(1);
+
+        service.delete(customer, orderId);
+        em.flush();
+        em.clear();
+        assertThat(orders.findById(orderId)).isEmpty();
+        assertThat(events.findByOrderIdOrderByOccurredAtAscIdAsc(orderId)).isEmpty();
+    }
+
+    @Test
+    void rollingBackTheOrderTransactionRollsBackItsHistory() {
+        Actor customer = new Actor(client.getEmail(), false);
+        long orderId = service.create(customer, new OrderInput("Корпус", null, pla.id, 50)).id();
+        assertThat(events.findByOrderIdOrderByOccurredAtAscIdAsc(orderId)).hasSize(1);
+
+        TestTransaction.flagForRollback();
+        TestTransaction.end();
+        TestTransaction.start();
+        assertThat(orders.findById(orderId)).isEmpty();
+        assertThat(events.findByOrderIdOrderByOccurredAtAscIdAsc(orderId)).isEmpty();
     }
 
     private PrintOrder addOrder(Account account, String title, OrderStatus status) {

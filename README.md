@@ -2,6 +2,8 @@
 
 Вебсервіс для майстерні 3D-друку. Клієнт подає замовлення й відстежує стан. Оператор призначає сумісний принтер, веде залишки матеріалів і закриває роботи. Друк представлений змінами стану завдання в системі.
 
+Огляд оператора показує стан принтерів і готовність замовлень до запуску. Якщо старт заблоковано, у черзі видно причину й можна відкрити відповідне замовлення. У картці є журнал подання, редагування, запуску, завершення та скасування, з часом і виконавцем для нових подій.
+
 Технології — Java 21, Spring Boot 4.1.3, Thymeleaf, Spring Data JPA, PostgreSQL 18, Flyway, Spring Security та OpenAPI.
 
 ## Запуск через Docker Compose
@@ -73,5 +75,5 @@ JUnit і Mockito перевіряють правила черги. `@DataJpaTest
 
 [Розгорнути в Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FStaS228-M%2Fprintforge-web) можна з конфігурації `render.yaml`. Blueprint використовує безплатний Docker-сервіс і PostgreSQL 18. Виберіть безплатні плани під час створення, а пароль демоакаунтів візьміть у налаштуваннях сервісу Render зі змінної `PRINTFORGE_DEMO_PASSWORD`. На безплатному плані вебсервіс засинає після 15 хвилин без запитів, а база діє 30 днів. [Умови безплатного плану](https://render.com/docs/free)
 
-Шрифт Manrope поширюється за SIL Open Font License. Див. [ліцензію в репозиторії](src/main/resources/static/fonts/OFL-Manrope.txt).
+Шрифти поширюються за SIL Open Font License. [Manrope](src/main/resources/static/fonts/OFL-Manrope.txt) · [Sofia Sans Condensed](src/main/resources/static/fonts/OFL-SofiaSansCondensed.txt)
 

@@ -2,7 +2,7 @@
 <html lang="uk" xmlns:th="http://www.thymeleaf.org">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#182824">
+  <meta name="theme-color" content="#20221e">
   <title>Вхід · PrintForge</title>
   <link rel="icon" type="image/svg+xml" th:href="@{/img/logo.svg}">
   <link rel="stylesheet" th:href="@{/css/app.css}">
@@ -10,9 +10,11 @@
 <body class="login-body">
 <main class="sign-in">
   <div class="sign-in-brand">
-    <img th:src="@{/img/logo.svg}" alt="" width="48" height="48">
-    <p class="wordmark">PrintForge</p>
-    <p>Замовлення для майстерні 3D-друку</p>
+    <div class="login-brand">
+      <img th:src="@{/img/logo.svg}" alt="" width="38" height="38">
+      <span>PrintForge</span>
+    </div>
+    <p>Майстерня 3D-друку</p>
   </div>
   <div class="sign-in-form">
     <h1>Вхід до PrintForge</h1>

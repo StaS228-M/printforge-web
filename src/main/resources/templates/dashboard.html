@@ -1,38 +1,90 @@
 <!doctype html>
 <html lang="uk" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/shell :: layout('Огляд', ~{::main})}">
 <body>
-<main id="main" tabindex="-1">
-  <section class="hero">
-    <div class="hero-content">
+<main id="main" class="dashboard" tabindex="-1">
+  <header class="dashboard-heading">
+    <div>
       <h1 th:text="${viewer.operator ? 'Огляд майстерні' : 'Мої замовлення'}"></h1>
-      <p th:text="${viewer.operator ? 'Робота в черзі, активні завдання й стан обладнання.' : 'Подайте замовлення та стежте за станом друку.'}"></p>
+      <p th:text="${viewer.operator ? 'Готовність замовлень до друку і стан принтерів.' : 'Стежте за своїми замовленнями від подання до завершення друку.'}"></p>
     </div>
     <a class="button primary" th:href="@{/orders/new}"><svg aria-hidden="true"><use th:href="@{/img/icons.svg#plus}"></use></svg>Нове замовлення</a>
-  </section>
-  <div class="summary" aria-label="Замовлення за станом">
-    <a class="summary-item" th:href="@{/orders(status='PENDING')}">
-      <svg aria-hidden="true"><use th:href="@{/img/icons.svg#queue}"></use></svg>
-      <span class="summary-copy"><span>У черзі</span><strong th:text="${overview.queued}"></strong></span>
+  </header>
+
+  <nav class="stage-strip" aria-label="Замовлення за станом">
+    <a th:href="${viewer.operator} ? @{/queue(status='PENDING')} : @{/orders(status='PENDING')}">
+      <strong th:text="${overview.queued}"></strong><span>У черзі</span>
+      <svg aria-hidden="true"><use th:href="@{/img/icons.svg#arrow}"></use></svg>
     </a>
-    <a class="summary-item" th:href="@{/orders(status='IN_PROGRESS')}">
-      <svg aria-hidden="true"><use th:href="@{/img/icons.svg#printer}"></use></svg>
-      <span class="summary-copy"><span>Друкуються</span><strong th:text="${overview.printing}"></strong></span>
+    <a th:href="${viewer.operator} ? @{/queue(status='IN_PROGRESS')} : @{/orders(status='IN_PROGRESS')}">
+      <strong th:text="${overview.printing}"></strong><span>Друкуються</span>
+      <svg aria-hidden="true"><use th:href="@{/img/icons.svg#arrow}"></use></svg>
     </a>
-    <a class="summary-item" th:href="@{/orders(status='COMPLETED')}">
-      <svg aria-hidden="true"><use th:href="@{/img/icons.svg#check}"></use></svg>
-      <span class="summary-copy"><span>Завершені</span><strong th:text="${overview.completed}"></strong></span>
+    <a th:href="${viewer.operator} ? @{/queue(status='COMPLETED')} : @{/orders(status='COMPLETED')}">
+      <strong th:text="${overview.completed}"></strong><span>Завершені</span>
+      <svg aria-hidden="true"><use th:href="@{/img/icons.svg#arrow}"></use></svg>
     </a>
-    <a class="summary-item" th:if="${viewer.operator}" th:href="@{/printers}">
-      <svg aria-hidden="true"><use th:href="@{/img/icons.svg#layers}"></use></svg>
-      <span class="summary-copy"><span>Вільні принтери</span><strong th:text="${freePrinters + ' / ' + printers.size()}"></strong></span>
-    </a>
+  </nav>
+
+  <div class="bench-grid" th:if="${viewer.operator}">
+    <section class="bench-panel" aria-labelledby="signals-title">
+      <div class="bench-caption">
+        <h2 id="signals-title">Сигнали черги</h2>
+        <a class="text-link" th:href="@{/queue}">До черги <svg aria-hidden="true"><use th:href="@{/img/icons.svg#arrow}"></use></svg></a>
+      </div>
+      <p th:if="${waiting.empty}" class="bench-empty">У черзі поки немає замовлень.</p>
+      <ul th:unless="${waiting.empty}" class="bench-orders">
+        <li th:each="order : ${waiting}" th:with="signal=${queueSignals[order.id]}">
+          <a class="bench-order" th:href="@{/orders/{id}(id=${order.id})}">
+            <span class="bench-id" th:text="|#${order.id}|"></span>
+            <span class="bench-order-copy">
+              <strong th:text="${order.title}"></strong>
+              <small th:text="|${order.materialName} · ${@webFormat.grams(order.grams)}|"></small>
+            </span>
+            <span class="bench-signal">
+              <strong th:attr="data-tone=${signal.tone}" th:text="${signal.label}"></strong>
+              <small th:text="${signal.detail}"></small>
+            </span>
+            <svg aria-hidden="true"><use th:href="@{/img/icons.svg#arrow}"></use></svg>
+          </a>
+        </li>
+      </ul>
+    </section>
+    <section class="machine-panel" aria-labelledby="printers-title">
+      <div class="bench-caption">
+        <h2 id="printers-title">Принтери</h2>
+        <a class="text-link" th:href="@{/printers}">Усі <svg aria-hidden="true"><use th:href="@{/img/icons.svg#arrow}"></use></svg></a>
+      </div>
+      <p class="machine-total"><strong th:text="${freePrinters}"></strong><span th:text="|вільно з ${printers.size()}|"></span></p>
+      <p th:if="${printers.empty}" class="bench-empty">Додайте принтер, щоб запускати друк.</p>
+      <ul th:unless="${printers.empty}" class="machine-list">
+        <li th:each="printer : ${printers}">
+          <svg aria-hidden="true"><use th:href="@{/img/icons.svg#printer}"></use></svg>
+          <strong th:text="${printer.name}"></strong>
+          <span class="machine-state" th:attr="data-busy=${printer.busy}" th:text="${printer.busy ? 'Друкує' : 'Вільний'}"></span>
+        </li>
+      </ul>
+    </section>
   </div>
-  <section class="section" aria-labelledby="recent-title">
-    <div class="section-head"><h2 id="recent-title">Останні замовлення</h2><a class="text-link" th:href="@{/orders}">Усі замовлення <svg aria-hidden="true"><use th:href="@{/img/icons.svg#arrow}"></use></svg></a></div>
-    <p th:if="${overview.recent.empty}" class="empty">Тут з’являться подані замовлення.</p>
-    <th:block th:unless="${overview.recent.empty}">
-      <div th:replace="~{fragments/orders :: table(${overview.recent}, ${viewer.operator})}"></div>
-    </th:block>
+
+  <section class="recent-panel" aria-labelledby="recent-title">
+    <div class="bench-caption">
+      <h2 id="recent-title">Останні замовлення</h2>
+      <a class="text-link" th:href="@{/orders}">Усі замовлення <svg aria-hidden="true"><use th:href="@{/img/icons.svg#arrow}"></use></svg></a>
+    </div>
+    <p th:if="${overview.recent.empty}" class="bench-empty">Щойно подані замовлення з’являться тут.</p>
+    <ul th:unless="${overview.recent.empty}" class="bench-orders">
+      <li th:each="order : ${overview.recent}">
+        <a class="bench-order recent-order" th:href="@{/orders/{id}(id=${order.id})}">
+          <span class="bench-id" th:text="|#${order.id}|"></span>
+          <span class="bench-order-copy">
+            <strong th:text="${order.title}"></strong>
+            <small th:text="|${order.materialName} · ${@webFormat.grams(order.grams)}|"></small>
+          </span>
+          <span th:replace="~{fragments/orders :: status(${order.status})}"></span>
+          <svg aria-hidden="true"><use th:href="@{/img/icons.svg#arrow}"></use></svg>
+        </a>
+      </li>
+    </ul>
   </section>
 </main>
 </body>

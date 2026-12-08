@@ -3,54 +3,47 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#182824">
+  <meta name="theme-color" content="#20221e">
   <title th:text="${title + ' · PrintForge'}">PrintForge</title>
   <link rel="icon" type="image/svg+xml" th:href="@{/img/logo.svg}">
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/workflow.css}">
 </head>
 <body>
 <a class="skip" href="#main">До основного вмісту</a>
-<div class="workspace">
-  <aside class="sidebar">
+<header class="topbar">
+  <div class="topbar-inner">
     <a class="brand" th:href="@{/}" aria-label="PrintForge, головна">
-      <img th:src="@{/img/logo.svg}" width="36" height="36" alt="">
-      <span>PrintForge<span class="brand-caption">Майстерня 3D-друку</span></span>
+      <img th:src="@{/img/logo.svg}" width="33" height="33" alt="">
+      <span>PrintForge</span>
     </a>
-    <nav aria-label="Головна навігація">
-      <a th:href="@{/}" th:attr="aria-current=${path == '/' ? 'page' : null}">
-        <svg aria-hidden="true"><use th:href="@{/img/icons.svg#dashboard}"></use></svg>Огляд</a>
-      <a th:href="@{/orders}" th:attr="aria-current=${#strings.startsWith(path, '/orders') ? 'page' : null}">
-        <svg aria-hidden="true"><use th:href="@{/img/icons.svg#orders}"></use></svg>Замовлення</a>
+    <nav class="top-nav" aria-label="Головна навігація">
+      <a th:href="@{/}" th:attr="aria-current=${path == '/' ? 'page' : null}">Огляд</a>
+      <a th:href="@{/orders}" th:attr="aria-current=${#strings.startsWith(path, '/orders') ? 'page' : null}">Замовлення</a>
       <th:block th:if="${viewer != null and viewer.operator}">
-        <a th:href="@{/queue}" th:attr="aria-current=${path == '/queue' ? 'page' : null}">
-          <svg aria-hidden="true"><use th:href="@{/img/icons.svg#queue}"></use></svg>Черга друку</a>
-        <a th:href="@{/materials}" th:attr="aria-current=${#strings.startsWith(path, '/materials') ? 'page' : null}">
-          <svg aria-hidden="true"><use th:href="@{/img/icons.svg#layers}"></use></svg>Матеріали</a>
-        <a th:href="@{/printers}" th:attr="aria-current=${#strings.startsWith(path, '/printers') ? 'page' : null}">
-          <svg aria-hidden="true"><use th:href="@{/img/icons.svg#printer}"></use></svg>Принтери</a>
+        <a th:href="@{/queue}" th:attr="aria-current=${path == '/queue' ? 'page' : null}">Черга друку</a>
+        <a th:href="@{/materials}" th:attr="aria-current=${#strings.startsWith(path, '/materials') ? 'page' : null}">Матеріали</a>
+        <a th:href="@{/printers}" th:attr="aria-current=${#strings.startsWith(path, '/printers') ? 'page' : null}">Принтери</a>
       </th:block>
     </nav>
-    <div class="sidebar-bottom" th:if="${viewer != null}">
-      <a class="api-link" th:href="@{/swagger-ui.html}">Документація API <svg aria-hidden="true"><use th:href="@{/img/icons.svg#out}"></use></svg></a>
-      <form th:action="@{/logout}" method="post">
-        <button type="submit" class="sign-out"><svg aria-hidden="true"><use th:href="@{/img/icons.svg#logout}"></use></svg>Вийти</button>
-      </form>
-    </div>
-  </aside>
-  <div class="surface">
-    <header class="topbar">
-      <span class="breadcrumb" th:text="${title}">Огляд</span>
-      <div class="identity" th:if="${viewer != null}">
+    <div class="identity" th:if="${viewer != null}">
+      <div class="identity-copy">
         <span class="identity-role" th:text="${viewer.operator ? 'Оператор' : 'Клієнт'}"></span>
         <span class="identity-email" th:text="${viewer.email}"></span>
       </div>
-    </header>
-    <div class="content">
-      <p class="notice" role="status" th:if="${notice != null}" th:text="${notice}"></p>
-      <p class="notice warning" role="alert" th:if="${warning != null}" th:text="${warning}"></p>
-      <main th:replace="${content}"></main>
+      <form th:action="@{/logout}" method="post">
+        <button type="submit" class="sign-out" aria-label="Вийти" title="Вийти"><svg aria-hidden="true"><use th:href="@{/img/icons.svg#logout}"></use></svg></button>
+      </form>
     </div>
   </div>
+</header>
+<div class="content">
+  <p class="notice" role="status" th:if="${notice != null}" th:text="${notice}"></p>
+  <p class="notice warning" role="alert" th:if="${warning != null}" th:text="${warning}"></p>
+  <main th:replace="${content}"></main>
+  <footer class="workspace-footer">
+    <a class="text-link" th:href="@{/swagger-ui.html}">Документація API <svg aria-hidden="true"><use th:href="@{/img/icons.svg#out}"></use></svg></a>
+  </footer>
 </div>
 </body>
 </html>

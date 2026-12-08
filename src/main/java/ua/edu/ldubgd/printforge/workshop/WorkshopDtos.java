@@ -21,6 +21,9 @@ public final class WorkshopDtos {
                             String materialName, int grams, BigDecimal price, OrderStatus status,
                             String ownerName, Instant createdAt) {}
 
+    /** Previous milestones can omit the author or date when those details were never stored. */
+    public record OrderEventView(String title, String detail, String actorName, Instant occurredAt) {}
+
     public record MaterialInput(
             @NotBlank(message = "Введіть назву матеріалу") @Size(max = 80, message = "Максимум 80 символів") String name,
             @NotNull(message = "Введіть залишок") @Min(value = 0, message = "Залишок не може бути від’ємним")
