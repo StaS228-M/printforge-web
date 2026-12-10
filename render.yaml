@@ -18,7 +18,11 @@ services:
         value: "true"
       - key: JAVA_TOOL_OPTIONS
         value: "-XX:MaxRAMPercentage=55.0 -XX:+UseSerialGC"
-      - key: PRINTFORGE_DEMO_PASSWORD
+      - key: PRINTFORGE_DEMO_OPERATOR_PASSWORD
+        generateValue: true
+      - key: PRINTFORGE_DEMO_CLIENT_PASSWORD
+        generateValue: true
+      - key: PRINTFORGE_DEMO_CLIENT2_PASSWORD
         generateValue: true
       - key: RENDER_DATABASE_URL
         fromDatabase:

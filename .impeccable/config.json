@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "src/main/resources/templates/queue.html"
+        ],
+        "createdAt": "2026-12-10T12:32:46.249Z",
+        "reason": "Codex: the Thymeleaf shell loads the shared heading CSS. Chromium measured h1 at 41.6–65.6 px, h2 at 20.8 px, and body at 16 px at widths 320, 390, and 1366. The raw fragment scanner reports all three at 16 px."
+      }
+    ]
+  }
+}

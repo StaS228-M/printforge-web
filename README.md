@@ -12,13 +12,13 @@
 2. Виконайте `docker compose up --build`. Міграції застосуються після готовності PostgreSQL.
 3. Відкрийте [PrintForge](http://localhost:8080/), [Swagger UI](http://localhost:8080/swagger-ui.html) або [health](http://localhost:8080/actuator/health).
 
-| Роль | Email | Доступ |
-| --- | --- | --- |
-| Клієнт | `client@printforge.test` | Подання, редагування й перегляд власних замовлень |
-| Другий клієнт | `client2@printforge.test` | Окремий набір замовлень, щоб перевірити розмежування доступу |
-| Оператор | `operator@printforge.test` | Загальна черга, принтери, матеріали й керування завданням друку |
+| Роль | Логін | Електронна пошта | Доступ |
+| --- | --- | --- | --- |
+| Оператор | `Admin1` | `operator@printforge.test` | Загальна черга, принтери, матеріали й керування завданням друку |
+| Клієнт | `Client1` | `client@printforge.test` | Подання, редагування й перегляд власних замовлень |
+| Другий клієнт | `Client2` | `client2@printforge.test` | Окремий набір замовлень, щоб перевірити розмежування доступу |
 
-Для всіх трьох акаунтів пароль зчитується з `PRINTFORGE_DEMO_PASSWORD`. Демонстраційні облікові записи та дані створюються лише в профілі `dev`.
+У локальному Docker Compose усі три акаунти використовують `PRINTFORGE_DEMO_PASSWORD`. Увійти можна за логіном або електронною поштою. Демонстраційні облікові записи та дані створюються лише в профілі `dev`.
 
 ## Запуск із Maven
 
@@ -73,7 +73,9 @@ JUnit і Mockito перевіряють правила черги. `@DataJpaTest
 
 ## Хостинг демоверсії
 
-[Розгорнути в Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FStaS228-M%2Fprintforge-web) можна з конфігурації `render.yaml`. Blueprint використовує безплатний Docker-сервіс і PostgreSQL 18. Виберіть безплатні плани під час створення, а пароль демоакаунтів візьміть у налаштуваннях сервісу Render зі змінної `PRINTFORGE_DEMO_PASSWORD`. На безплатному плані вебсервіс засинає після 15 хвилин без запитів, а база діє 30 днів. [Умови безплатного плану](https://render.com/docs/free)
+[Розгорнути в Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FStaS228-M%2Fprintforge-web) можна з конфігурації `render.yaml`. Render створює окремі паролі в розділі Environment вебсервісу. `PRINTFORGE_DEMO_OPERATOR_PASSWORD` відповідає логіну `Admin1`, `PRINTFORGE_DEMO_CLIENT_PASSWORD` — `Client1`, `PRINTFORGE_DEMO_CLIENT2_PASSWORD` — `Client2`. Ці значення діють після перезапусків і нових розгортань.
+
+Blueprint описує безплатні вебсервіс і PostgreSQL 18. У цій конфігурації сайт засинає після 15 хвилин без запитів, а база діє 30 днів. Для постійної роботи на Render змініть тариф вебсервісу й бази на платний. [Умови безплатного плану](https://render.com/docs/free)
 
 Шрифти поширюються за SIL Open Font License. [Manrope](src/main/resources/static/fonts/OFL-Manrope.txt) · [Sofia Sans Condensed](src/main/resources/static/fonts/OFL-SofiaSansCondensed.txt)
 

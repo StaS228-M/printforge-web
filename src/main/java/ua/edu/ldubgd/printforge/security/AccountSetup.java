@@ -1,7 +1,5 @@
 package ua.edu.ldubgd.printforge.security;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.env.Environment;
@@ -14,14 +12,10 @@ import ua.edu.ldubgd.printforge.workshop.AccountRepository;
 import ua.edu.ldubgd.printforge.workshop.Role;
 
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.Locale;
 
 @Component
 class AccountSetup implements ApplicationRunner {
-    private static final Logger log = LoggerFactory.getLogger(AccountSetup.class);
-    private static final List<String> DEMO_EMAILS =
-            List.of("operator@printforge.test", "client@printforge.test", "client2@printforge.test");
 
     private final Environment env;
     private final AccountRepository accounts;
@@ -46,18 +40,16 @@ class AccountSetup implements ApplicationRunner {
     }
 
     private void enableDemoAccounts() {
-        String password = env.getProperty("PRINTFORGE_DEMO_PASSWORD", "");
-        if (password.isEmpty()) {
-            for (String email : DEMO_EMAILS) {
-                accounts.findByEmailIgnoreCase(email).ifPresent(account -> account.setPasswordHash("{disabled}"));
+        String sharedPassword = env.getProperty("PRINTFORGE_DEMO_PASSWORD", "");
+        for (DemoAccount demo : DemoAccount.values()) {
+            String password = env.getProperty(demo.passwordVariable, sharedPassword);
+            var account = accounts.findByEmailIgnoreCase(demo.email);
+            if (password.isEmpty()) {
+                account.ifPresent(existing -> existing.setPasswordHash("{disabled}"));
+                continue;
             }
-            log.info("Demo accounts disabled. Set PRINTFORGE_DEMO_PASSWORD to enable them.");
-            return;
-        }
-        requirePassword(password);
-        for (String email : DEMO_EMAILS) {
-            Account account = accounts.findByEmailIgnoreCase(email).orElseThrow();
-            changeIfNeeded(account, password);
+            requirePassword(password);
+            changeIfNeeded(account.orElseThrow(), password);
         }
     }
 

@@ -27,6 +27,7 @@ import java.util.Optional;
 import static org.hamcrest.Matchers.endsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -98,6 +99,19 @@ class WorkshopApiTest {
         when(orders.get(any(), eq(98L))).thenThrow(WorkshopException.notFound("Замовлення не знайдено"));
         mvc.perform(get("/api/orders/98").with(customer()))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
+    void demoLoginUsesTheExistingAccountIdentity() throws Exception {
+        String email = "client2@printforge.test";
+        when(accounts.findByEmailIgnoreCase(email)).thenReturn(Optional.of(
+                new Account(email, "Client", HASH, Role.CUSTOMER)));
+        when(orders.get(new Actor(email, false), 98L)).thenThrow(WorkshopException.notFound("Замовлення не знайдено"));
+
+        mvc.perform(get("/api/orders/98").with(httpBasic("client2", PASSWORD)))
+                .andExpect(status().isNotFound());
+
+        verify(orders).get(new Actor(email, false), 98L);
     }
 
     @Test

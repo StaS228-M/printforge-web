@@ -18,11 +18,12 @@
   </div>
   <div class="sign-in-form">
     <h1>Вхід до PrintForge</h1>
-    <p class="notice warning" role="alert" th:if="${param.error}">Не вдалося увійти. Перевірте електронну пошту та пароль.</p>
+    <p class="notice warning" role="alert" th:if="${param.error}">Не вдалося увійти. Перевірте логін і пароль.</p>
     <p class="notice" role="status" th:if="${param.logout}">Ви вийшли з облікового запису.</p>
     <form th:action="@{/login}" method="post">
-      <label for="username">Електронна пошта</label>
-      <input id="username" type="email" name="username" autocomplete="username" required>
+      <label for="username">Логін або електронна пошта</label>
+      <input id="username" type="text" name="username" autocomplete="username"
+             autocapitalize="none" spellcheck="false" required>
       <label for="password">Пароль</label>
       <input id="password" type="password" name="password" autocomplete="current-password" required>
       <button class="button primary" type="submit">Увійти <svg aria-hidden="true"><use th:href="@{/img/icons.svg#arrow}"></use></svg></button>

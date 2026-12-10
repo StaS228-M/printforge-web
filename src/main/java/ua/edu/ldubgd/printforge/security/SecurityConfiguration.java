@@ -38,7 +38,7 @@ public class SecurityConfiguration {
 
     @Bean
     UserDetailsService workshopUsers(AccountRepository accounts) {
-        return email -> accounts.findByEmailIgnoreCase(email)
+        return login -> accounts.findByEmailIgnoreCase(DemoAccount.emailForLogin(login))
                 .map(account -> User.withUsername(account.getEmail())
                         .password(account.getPasswordHash())
                         .disabled(!account.getPasswordHash().startsWith("$2"))
