@@ -85,13 +85,42 @@ class WorkshopApiTest {
     @Test
     void newOrderReturnsCreatedWithLocation() throws Exception {
         when(orders.create(any(), any())).thenReturn(new OrderView(32L, "Корпус", "", 4L, "PLA", 100,
-                new BigDecimal("100.00"), OrderStatus.PENDING, "Client", Instant.EPOCH));
+                new BigDecimal("100.00"), OrderStatus.PENDING, "Client", Instant.EPOCH, null));
 
         mvc.perform(post("/api/orders").with(customer()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"Корпус\",\"materialId\":4,\"grams\":100}"))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", endsWith("/api/orders/32")))
                 .andExpect(jsonPath("$.status").value("PENDING"));
+    }
+
+    @Test
+    void modelOrderCanExplicitlyDeferTheMass() throws Exception {
+        String modelUrl = "https://models.example.test/case.3mf";
+        OrderInput input = new OrderInput("Корпус", "", 4L, null, true, modelUrl);
+        when(orders.create(any(), eq(input))).thenReturn(new OrderView(32L, "Корпус", "", 4L, "PLA", null,
+                null, OrderStatus.PENDING, "Client", Instant.EPOCH, modelUrl));
+
+        mvc.perform(post("/api/orders").with(customer()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"Корпус","description":"","materialId":4,"massUnknown":true,
+                                 "modelUrl":"https://models.example.test/case.3mf"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.grams").doesNotExist())
+                .andExpect(jsonPath("$.price").doesNotExist())
+                .andExpect(jsonPath("$.modelUrl").value(modelUrl));
+    }
+
+    @Test
+    void missingMassAndAnUnsupportedModelLinkHaveFieldErrors() throws Exception {
+        mvc.perform(post("/api/orders").with(customer()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"Корпус","materialId":4,"modelUrl":"ftp://models.example.test/case.stl"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.grams").exists())
+                .andExpect(jsonPath("$.errors.modelUrl").exists());
     }
 
     @Test

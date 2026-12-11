@@ -22,12 +22,15 @@
         <dl class="ticket-facts">
           <div><dt>Матеріал</dt><dd th:text="${order.materialName}"></dd></div>
           <div><dt>Маса</dt><dd th:text="${@webFormat.grams(order.grams)}"></dd></div>
-          <div><dt>Вартість</dt><dd th:text="${@webFormat.money(order.price)}"></dd></div>
+          <div><dt>Вартість матеріалу</dt><dd th:text="${@webFormat.orderPrice(order.price)}"></dd></div>
+          <div th:if="${order.modelUrl != null}"><dt>Модель</dt><dd>
+            <a th:href="${order.modelUrl}" target="_blank" rel="noopener noreferrer">Відкрити модель</a>
+          </dd></div>
         </dl>
         <p class="ticket-description" th:if="${!order.description.empty}" th:text="${order.description}"></p>
       </section>
 
-      <section class="ticket-stage" aria-labelledby="stage-title">
+      <section id="print-job" class="ticket-stage" aria-labelledby="stage-title">
         <h2 id="stage-title">Завдання друку</h2>
         <dl class="ticket-facts" th:if="${job != null}">
           <div><dt>Принтер</dt><dd th:text="${job.printerName}"></dd></div>
@@ -42,17 +45,25 @@
               th:action="@{/orders/{id}/complete(id=${order.id})}" method="post">
           <button class="button primary" type="submit">Завершити друк</button>
         </form>
-        <th:block th:if="${availablePrinters != null}">
-          <div class="dispatch-signal ticket-signal" th:if="${readiness != null}" th:attr="data-state=${readiness.tone}">
+        <th:block th:if="${viewer.operator and readiness != null}">
+          <div class="dispatch-signal ticket-signal" th:attr="data-state=${readiness.tone}">
             <p class="dispatch-signal-label" th:text="${readiness.label}"></p>
             <p class="dispatch-signal-detail" th:text="${readiness.detail}"></p>
           </div>
-          <div class="ticket-printer-note" th:if="${readiness.tone == 'blocked'}">
+          <div class="ticket-printer-note" th:if="${order.grams == null}">
+            <a th:href="@{/orders/{id}/edit(id=${order.id},clarifyMass=true)} + '#grams'">Уточнити масу</a>
+          </div>
+          <div class="ticket-printer-note" th:if="${readiness.tone == 'blocked' and order.grams != null}">
             <a th:href="@{/materials/{id}/edit(id=${order.materialId})}">Відкрити картку матеріалу</a>
           </div>
-          <div class="ticket-printer-note" th:if="${readiness.tone == 'waiting'}">
-            <a th:href="@{/printers}">Переглянути принтери</a>
-          </div>
+          <ul class="ticket-printer-assignments" th:if="${readiness.tone == 'waiting' and !busyPrinters.empty}"
+              aria-label="Зайняті сумісні принтери">
+            <li th:each="printer : ${busyPrinters}">
+              <strong th:text="|${printer.name} · зайнятий|"></strong>
+              <a th:href="@{/orders/{id}(id=${printer.activeOrderId})} + '#print-job'"
+                 th:text="|Активне завдання №${printer.activeOrderId}|"></a>
+            </li>
+          </ul>
           <form class="ticket-stage-action" th:if="${readiness.tone == 'ready'}"
                 th:action="@{/orders/{id}/start(id=${order.id})}" method="post">
             <label for="printerId">Вільний сумісний принтер</label>
@@ -63,30 +74,46 @@
             <button class="button primary" type="submit">Запустити друк</button>
           </form>
         </th:block>
-        <p class="ticket-printer-note" th:if="${!viewer.operator and order.status.name() == 'PENDING'}">
-          Тут з’являться принтер і час початку, коли оператор запустить друк.
-        </p>
+        <p class="ticket-printer-note" th:if="${!viewer.operator and readiness != null}"
+           th:text="${readiness.customerMessage}"></p>
         <p class="ticket-printer-note" th:if="${job == null and order.status.name() == 'CANCELLED'}">
           Замовлення скасовано до запуску друку.
         </p>
       </section>
     </div>
-    <div class="ticket-actions" th:if="${order.status.name() == 'PENDING' or (viewer.operator and order.status.name() == 'IN_PROGRESS')}">
-      <a th:if="${order.status.name() == 'PENDING'}" class="button secondary"
+    <div class="ticket-actions" th:with="queued=${order.status.name() == 'PENDING'}, printing=${order.status.name() == 'IN_PROGRESS'}"
+         th:if="${order.status.name() == 'PENDING' or (viewer.operator and order.status.name() == 'IN_PROGRESS') or canDelete}">
+      <a th:if="${queued}" class="button secondary"
          th:href="@{/orders/{id}/edit(id=${order.id})}">Редагувати</a>
-      <details>
-        <summary th:text="${order.status.name() == 'PENDING' ? 'Скасування й видалення' : 'Скасування'}">Скасування</summary>
+      <details th:if="${queued or (viewer.operator and printing)}">
+        <summary>Скасування</summary>
         <div class="confirmation">
           <form th:action="@{/orders/{id}/cancel(id=${order.id})}" method="post">
-            <p th:if="${order.status.name() == 'IN_PROGRESS'}">Використаний матеріал залишиться списаним.</p>
+            <p>Скасоване замовлення залишиться у списку. В історії з’явиться запис про скасування.</p>
+            <p th:if="${queued and !viewer.operator}">Після скасування заявку зможе видалити оператор.</p>
+            <p th:if="${printing}">Використаний матеріал залишиться списаним. Запис про друк збережеться в історії.</p>
             <button class="button danger" type="submit">Скасувати замовлення</button>
-          </form>
-          <form th:if="${order.status.name() == 'PENDING'}" th:action="@{/orders/{id}/delete(id=${order.id})}" method="post">
-            <button class="button danger" type="submit">Видалити замовлення</button>
           </form>
         </div>
       </details>
+      <a class="button danger" data-delete-trigger th:if="${canDelete}"
+         th:href="@{/orders/{id}(id=${order.id},confirmDelete=true)} + '#delete-confirmation'">Видалити замовлення</a>
     </div>
+    <dialog th:if="${canDelete}" id="delete-confirmation" class="order-delete-dialog" th:open="${confirmDelete}"
+            aria-labelledby="delete-title" aria-describedby="delete-order delete-note">
+      <h2 id="delete-title">Видалити замовлення?</h2>
+      <p id="delete-order" th:text="|№${order.id} · ${order.title}|"></p>
+      <p id="delete-note">Замовлення зникне зі списку, а його історію буде видалено.</p>
+      <div class="form-actions">
+        <form method="dialog">
+          <button class="button secondary" type="submit" autofocus>Повернутися</button>
+        </form>
+        <form th:action="@{/orders/{id}/delete(id=${order.id})}" method="post">
+          <input type="hidden" name="confirmed" value="true">
+          <button class="button danger" type="submit">Підтвердити видалення</button>
+        </form>
+      </div>
+    </dialog>
   </article>
 
   <section class="history" aria-labelledby="history-title" th:if="${events != null and !events.empty}">
@@ -106,6 +133,7 @@
       </li>
     </ol>
   </section>
+  <script th:if="${canDelete}" th:src="@{/js/orders.js}" defer></script>
 </main>
 </body>
 </html>

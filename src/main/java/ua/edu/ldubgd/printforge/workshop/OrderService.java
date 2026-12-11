@@ -62,7 +62,7 @@ public class OrderService {
 
     /** Summarizes the order states and returns the newest orders visible to the actor. */
     public Overview overview(Actor actor) {
-        return new Overview(count(actor, PENDING), count(actor, IN_PROGRESS), count(actor, COMPLETED),
+        return new Overview(count(actor, PENDING), count(actor, IN_PROGRESS), count(actor, COMPLETED), count(actor, CANCELLED),
                 list(actor, "", null, PageRequest.of(0, 5)).getContent());
     }
 
@@ -109,11 +109,13 @@ public class OrderService {
         return view(order);
     }
 
-    /** Deletes a pending order that has never consumed material. */
+    /** Removes an order that has no print job. Operators can also remove cancelled orders. */
     @Transactional
     public void delete(Actor actor, long id) {
         PrintOrder order = lock(actor, id);
-        require(order, PENDING, "Видалити можна лише замовлення в черзі");
+        if (!order.status.canDelete(actor.operator(), jobs.existsByOrderId(id))) {
+            throw conflict("Видалення доступне до запуску друку. Скасовані заявки без друку видаляє оператор.");
+        }
         orders.delete(order);
     }
 
@@ -150,6 +152,10 @@ public class OrderService {
         requireOperator(actor);
         PrintOrder order = lock(actor, id);
         require(order, PENDING, "Замовлення вже вибуло з черги");
+        Integer grams = order.grams;
+        if (grams == null) {
+            throw conflict("Уточніть масу моделі в замовленні перед запуском друку");
+        }
 
         long materialId = order.material.getId();
         Material material = materials.lockById(materialId).orElseThrow(OrderService::missing);
@@ -160,16 +166,16 @@ public class OrderService {
         if (jobs.existsByPrinterIdAndFinishedAtIsNull(printerId)) {
             throw conflict("Принтер зараз зайнятий");
         }
-        if (material.getStockGrams() < order.grams) {
+        if (material.getStockGrams() < grams) {
             throw conflict("Матеріалу недостатньо для запуску друку");
         }
 
-        material.consume(order.grams);
+        material.consume(grams);
         order.status = IN_PROGRESS;
         PrintJob job = jobs.save(new PrintJob(order, printer, clock.instant()));
         record(actor, order, Kind.STARTED, "На принтері %s списано %d г матеріалу."
-                .formatted(printer.getName(), order.grams), job.startedAt);
-        log.info("Order {} started on printer {}, {} g consumed", id, printerId, order.grams);
+                .formatted(printer.getName(), grams), job.startedAt);
+        log.info("Order {} started on printer {}, {} g consumed", id, printerId, grams);
         return view(job);
     }
 
@@ -193,12 +199,20 @@ public class OrderService {
     }
 
     private void applyInput(PrintOrder order, OrderInput input) {
+        if (!input.isMassSpecified()) {
+            throw badRequest("Вкажіть масу або виберіть уточнення оператором");
+        }
         Material material = materials.findById(input.materialId()).orElseThrow(() -> badRequest("Оберіть наявний матеріал"));
         order.material = material;
         order.title = input.title().strip();
         order.description = input.description() == null ? "" : input.description().strip();
+        order.modelUrl = input.modelUrl();
         order.grams = input.grams();
-        order.price = material.getPricePerKg().multiply(BigDecimal.valueOf(input.grams()))
+        order.price = order.grams == null ? null : materialCost(material.getPricePerKg(), order.grams);
+    }
+
+    public static BigDecimal materialCost(BigDecimal pricePerKg, int grams) {
+        return pricePerKg.multiply(BigDecimal.valueOf(grams))
                 .movePointLeft(3).setScale(2, RoundingMode.HALF_UP);
     }
 
@@ -236,7 +250,8 @@ public class OrderService {
     }
 
     private static String materialSnapshot(PrintOrder order) {
-        return "Матеріал %s, маса %d г.".formatted(order.material.getName(), order.grams);
+        String mass = order.grams == null ? "масу уточнить оператор" : "маса %d г".formatted(order.grams);
+        return "Матеріал %s, %s.".formatted(order.material.getName(), mass);
     }
 
     private PrintOrder lock(Actor actor, long id) {
@@ -273,7 +288,7 @@ public class OrderService {
     private static OrderView view(PrintOrder order) {
         return new OrderView(order.id, order.title, order.description, order.material.getId(),
                 order.material.getName(), order.grams, order.price, order.status,
-                order.owner.getDisplayName(), order.createdAt);
+                order.owner.getDisplayName(), order.createdAt, order.modelUrl);
     }
 
     private static JobView view(PrintJob job) {

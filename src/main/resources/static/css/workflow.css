@@ -142,6 +142,102 @@ p.ticket-printer-note {
   padding: .65rem 0;
   font-size: .84rem;
 }
+.ticket-actions .confirmation {
+  max-width: 34rem;
+}
+.ticket-printer-assignments {
+  list-style: none;
+  padding: 0;
+  margin: .8rem 0 0;
+}
+.ticket-printer-assignments li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .2rem .65rem;
+  padding: .5rem 0;
+  border-top: 1px solid var(--work-edge);
+  overflow-wrap: anywhere;
+  font-size: .85rem;
+}
+.order-delete-dialog {
+  inline-size: min(30rem, calc(100% - 2rem));
+  padding: clamp(1rem, 4vw, 1.6rem);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  margin: auto;
+  background: var(--white);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.order-delete-dialog[open]:not(:modal) {
+  position: static;
+  margin: 0 clamp(1rem, 3vw, 1.8rem) 1rem;
+}
+.order-delete-dialog::backdrop {
+  background: rgb(32 34 30 / 56%);
+}
+.order-delete-dialog p {
+  margin-top: .55rem;
+}
+#delete-order {
+  font-weight: 800;
+}
+#delete-note {
+  color: var(--muted);
+}
+.form-columns .order-mass-choice {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: .55rem;
+  margin: .2rem 0 0;
+}
+.order-mass-choice input {
+  flex: none;
+  inline-size: 1.125rem;
+  min-height: 0;
+  block-size: 1.125rem;
+  margin: 0;
+  accent-color: var(--ink);
+}
+#grams:disabled {
+  color: var(--muted);
+  background: var(--paper);
+}
+.order-stock-warning {
+  margin-top: .55rem;
+  padding: .67rem .8rem;
+  border: 1px solid #e5c7bd;
+  border-radius: var(--radius);
+  background: var(--warning-bg);
+  color: var(--warning-ink);
+  font-size: .88rem;
+}
+.order-submit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .9rem 1.4rem;
+  margin-top: .9rem;
+  padding-top: .95rem;
+  border-top: 1px solid var(--line);
+}
+.order-submit .form-actions {
+  margin-top: 0;
+}
+.order-quote label {
+  margin-bottom: .18rem;
+  color: var(--muted);
+}
+.order-quote output {
+  display: block;
+  font-size: 1.2rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
 .history {
   margin-top: clamp(1.8rem, 4vw, 3rem);
 }

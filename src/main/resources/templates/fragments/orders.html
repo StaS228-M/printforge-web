@@ -8,7 +8,7 @@
       <th scope="col">Замовлення</th>
       <th scope="col" th:if="${showOwner}">Клієнт</th>
       <th scope="col">Стан</th>
-      <th scope="col">Вартість</th>
+      <th scope="col">Вартість матеріалу</th>
       <th scope="col">Створено</th>
     </tr></thead>
     <tbody>
@@ -17,7 +17,7 @@
         <span class="row-meta" th:text="${'#' + item.id + ' · ' + item.materialName}"></span></th>
       <td th:if="${showOwner}" th:text="${item.ownerName}"></td>
       <td><span th:replace="~{fragments/orders :: status(${item.status})}"></span></td>
-      <td class="tabular nowrap" th:text="${@webFormat.money(item.price)}"></td>
+      <td class="tabular" th:text="${@webFormat.orderPrice(item.price)}"></td>
       <td class="quiet nowrap"><time th:attr="datetime=${item.createdAt}" th:text="${@webFormat.date(item.createdAt)}"></time></td>
     </tr>
     </tbody>
@@ -48,7 +48,8 @@
     <a class="button secondary" th:if="${results.hasNext()}" th:href="@{${url}(q=${query}, status=${selectedStatus}, page=${results.number + 1})}">Далі</a>
   </nav>
 </div>
-<form th:fragment="orderForm(url, buttonText)" class="form-panel" th:action="@{${url}}" th:object="${orderInput}" method="post">
+<form th:fragment="orderForm(url, buttonText)" class="form-panel" th:action="@{${url}}" th:object="${orderInput}"
+      method="post" data-order-form>
   <div class="notice warning" role="alert" th:if="${#fields.hasGlobalErrors()}">
     <p th:each="error : ${#fields.globalErrors()}" th:text="${error}"></p>
   </div>
@@ -57,8 +58,13 @@
          th:attr="aria-invalid=${#fields.hasErrors('title')},aria-describedby=${#fields.hasErrors('title') ? 'title-error' : null}">
   <p id="title-error" class="field-error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}"></p>
   <label for="description">Опис <span class="quiet">(за бажанням)</span></label>
-  <textarea id="description" th:field="*{description}" rows="4" maxlength="1200" placeholder="Розмір деталі, кількість, вимоги до друку"></textarea>
+  <textarea id="description" th:field="*{description}" rows="3" maxlength="1200" placeholder="Розмір деталі, кількість, вимоги до друку"></textarea>
   <p class="field-error" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></p>
+  <label for="modelUrl">Посилання на STL або 3MF <span class="quiet">(за бажанням)</span></label>
+  <input id="modelUrl" th:field="*{modelUrl}" type="url" maxlength="2048" placeholder="https://…"
+         th:attr="aria-invalid=${#fields.hasErrors('modelUrl') or #fields.hasErrors('modelUrlValid')},aria-describedby=${#fields.hasErrors('modelUrl') ? 'model-url-error' : (#fields.hasErrors('modelUrlValid') ? 'model-link-error' : null)}">
+  <p id="model-url-error" class="field-error" th:if="${#fields.hasErrors('modelUrl')}" th:errors="*{modelUrl}"></p>
+  <p id="model-link-error" class="field-error" th:if="${#fields.hasErrors('modelUrlValid')}" th:errors="*{modelUrlValid}"></p>
   <div class="form-columns">
     <div>
       <label for="materialId">Матеріал</label>
@@ -66,20 +72,40 @@
               th:attr="aria-invalid=${#fields.hasErrors('materialId')},aria-describedby=${#fields.hasErrors('materialId') ? 'material-error' : null}">
         <option value="">Оберіть матеріал</option>
         <option th:each="material : ${materials}" th:value="${material.id}"
+                th:attr="data-price-per-kg=${material.pricePerKg},data-stock-grams=${material.stockGrams}"
                 th:text="${material.name + ' · ' + @webFormat.money(material.pricePerKg) + '/кг'}"></option>
       </select>
       <p id="material-error" class="field-error" th:if="${#fields.hasErrors('materialId')}" th:errors="*{materialId}"></p>
     </div>
     <div>
       <label for="grams">Маса, г</label>
-      <input id="grams" th:field="*{grams}" type="number" min="1" max="20000" step="1" required
-             th:attr="aria-invalid=${#fields.hasErrors('grams')},aria-describedby=${#fields.hasErrors('grams') ? 'grams-error' : null}">
+      <input id="grams" th:field="*{grams}" type="number" min="1" max="20000" step="1" th:autofocus="${focusMass}"
+             th:attr="aria-invalid=${#fields.hasErrors('grams') or #fields.hasErrors('massSpecified')},aria-describedby=${#fields.hasErrors('grams') ? 'grams-error' : (#fields.hasErrors('massSpecified') ? 'mass-error' : null)}">
       <p id="grams-error" class="field-error" th:if="${#fields.hasErrors('grams')}" th:errors="*{grams}"></p>
+      <p id="mass-error" class="field-error" th:if="${#fields.hasErrors('massSpecified')}" th:errors="*{massSpecified}"></p>
+      <label class="order-mass-choice" for="massUnknown">
+        <input id="massUnknown" type="checkbox" th:field="*{massUnknown}"> Масу уточнить оператор
+      </label>
     </div>
   </div>
-  <p class="quiet form-hint">Сума розраховується за масою і ціною вибраного матеріалу.</p>
-  <div class="form-actions"><button class="button primary" type="submit" th:text="${buttonText}"></button>
-    <a class="button secondary" th:href="${orderId == null} ? @{/orders} : @{/orders/{id}(id=${orderId})}">Назад</a></div>
+  <div aria-live="polite">
+    <p class="order-stock-warning" data-stock-warning th:hidden="${shortageStock == null}">
+      Зараз є <strong data-available-stock th:text="${@webFormat.grams(shortageStock)}"></strong>.
+      Замовлення можна подати, але друк чекатиме поповнення.
+    </p>
+  </div>
+  <div class="order-submit">
+    <div class="order-quote">
+      <label for="estimated-cost">Вартість матеріалу</label>
+      <output id="estimated-cost" for="materialId grams massUnknown"
+              th:text="${estimatedCost != null ? @webFormat.money(estimatedCost) : (orderInput.massUnknown ? @webFormat.orderPrice(null) : 'Оберіть матеріал і вкажіть масу.')}"></output>
+    </div>
+    <div class="form-actions">
+      <button class="button primary" type="submit" th:text="${buttonText}"></button>
+      <a class="button secondary" th:href="${orderId == null} ? @{/orders} : @{/orders/{id}(id=${orderId})}">Назад</a>
+    </div>
+  </div>
+  <script th:src="@{/js/orders.js}" defer></script>
 </form>
 </body>
 </html>

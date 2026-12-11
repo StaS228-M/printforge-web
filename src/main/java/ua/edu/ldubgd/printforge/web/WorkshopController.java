@@ -17,7 +17,9 @@ import ua.edu.ldubgd.printforge.workshop.OrderStatus;
 import ua.edu.ldubgd.printforge.workshop.WorkshopException;
 
 import java.util.List;
+import java.util.Set;
 
+import static java.util.stream.Collectors.toSet;
 import static ua.edu.ldubgd.printforge.security.SecurityConfiguration.actor;
 import static ua.edu.ldubgd.printforge.workshop.OrderStatus.*;
 import static ua.edu.ldubgd.printforge.workshop.WorkshopDtos.*;
@@ -84,26 +86,35 @@ class WorkshopController {
     }
 
     @GetMapping("/orders/{id}")
-    String order(Authentication auth, @PathVariable long id, Model model) {
+    String order(Authentication auth, @PathVariable long id,
+                 @RequestParam(defaultValue = "false") boolean confirmDelete, Model model) {
         Actor visitor = actor(auth);
         OrderView order = orders.get(visitor, id);
         model.addAttribute("order", order);
         model.addAttribute("events", orders.history(visitor, id).reversed());
-        if (order.status() == PENDING && visitor.operator()) {
-            List<PrinterView> available = catalog.availablePrinters(order.materialId());
-            model.addAttribute("availablePrinters", available);
-            model.addAttribute("readiness", DispatchReadiness.inspect(order,
-                    catalog.material(order.materialId()), DispatchReadiness.freeIds(available), format));
+        if (order.status() == PENDING) {
+            DispatchOptions options = catalog.dispatchOptions(order.materialId());
+            List<PrinterSlot> available = options.printers().stream().filter(printer -> !printer.busy()).toList();
+            Set<Long> free = available.stream().map(PrinterSlot::id).collect(toSet());
+            model.addAttribute("readiness", DispatchReadiness.inspect(order, options.material(), free, format));
+            if (visitor.operator()) {
+                model.addAttribute("availablePrinters", available);
+                model.addAttribute("busyPrinters", options.printers().stream().filter(PrinterSlot::busy).toList());
+            }
         }
+        JobView job = null;
         if (order.status() != PENDING) {
             try {
-                model.addAttribute("job", orders.job(visitor, id));
+                job = orders.job(visitor, id);
             } catch (WorkshopException absent) {
                 if (order.status() != CANCELLED || absent.getStatus() != HttpStatus.NOT_FOUND) {
                     throw absent;
                 }
             }
         }
+        model.addAttribute("job", job);
+        model.addAttribute("canDelete", order.status().canDelete(visitor.operator(), job != null));
+        model.addAttribute("confirmDelete", confirmDelete);
         return "orders/detail";
     }
 
@@ -129,12 +140,17 @@ class WorkshopController {
     }
 
     @GetMapping("/orders/{id}/edit")
-    String edit(Authentication auth, @PathVariable long id, Model model) {
-        OrderView order = orders.get(actor(auth), id);
+    String edit(Authentication auth, @PathVariable long id,
+                @RequestParam(defaultValue = "false") boolean clarifyMass, Model model) {
+        Actor visitor = actor(auth);
+        OrderView order = orders.get(visitor, id);
         if (order.status() != PENDING) {
             throw WorkshopException.conflict("Редагувати можна лише замовлення в черзі.");
         }
-        model.addAttribute("orderInput", new OrderInput(order.title(), order.description(), order.materialId(), order.grams()));
+        boolean focusMass = clarifyMass && visitor.operator() && order.grams() == null;
+        model.addAttribute("focusMass", focusMass);
+        model.addAttribute("orderInput", new OrderInput(order.title(), order.description(), order.materialId(), order.grams(),
+                order.grams() == null && !focusMass, order.modelUrl()));
         return orderForm(model, id);
     }
 
@@ -186,7 +202,11 @@ class WorkshopController {
     }
 
     @PostMapping("/orders/{id}/delete")
-    String delete(Authentication auth, @PathVariable long id, RedirectAttributes redirect) {
+    String delete(Authentication auth, @PathVariable long id,
+                  @RequestParam(defaultValue = "false") boolean confirmed, RedirectAttributes redirect) {
+        if (!confirmed) {
+            return "redirect:/orders/" + id + "?confirmDelete=true#delete-confirmation";
+        }
         try {
             orders.delete(actor(auth), id);
         } catch (WorkshopException error) {
@@ -285,8 +305,20 @@ class WorkshopController {
     }
 
     private String orderForm(Model model, Long id) {
+        List<MaterialView> materials = catalog.materials();
         model.addAttribute("orderId", id);
-        model.addAttribute("materials", catalog.materials());
+        model.addAttribute("materials", materials);
+        OrderInput input = (OrderInput) model.getAttribute("orderInput");
+        Integer grams = input == null ? null : input.grams();
+        if (grams != null && grams >= 1 && grams <= MAX_ORDER_GRAMS) {
+            materials.stream().filter(material -> material.id().equals(input.materialId())).findFirst()
+                    .ifPresent(material -> {
+                        model.addAttribute("estimatedCost", OrderService.materialCost(material.pricePerKg(), grams));
+                        if (material.stockGrams() < grams) {
+                            model.addAttribute("shortageStock", material.stockGrams());
+                        }
+                    });
+        }
         return id == null ? "orders/new" : "orders/edit";
     }
 

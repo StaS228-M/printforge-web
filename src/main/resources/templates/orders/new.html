@@ -3,7 +3,7 @@
 <body>
 <main id="main" tabindex="-1">
   <a class="back-link" th:href="@{/orders}">← Замовлення</a>
-  <div class="page-head"><div><h1>Нове замовлення</h1><p>Вкажіть деталь, матеріал та орієнтовну масу.</p></div></div>
+  <div class="page-head"><div><h1>Нове замовлення</h1><p>Вкажіть деталь і матеріал. Оператор може уточнити масу перед друком.</p></div></div>
   <form th:replace="~{fragments/orders :: orderForm('/orders', 'Подати замовлення')}"></form>
 </main>
 </body>

@@ -70,7 +70,8 @@ class OrderApiController {
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Видалити замовлення з черги")
+    @Operation(summary = "Видалити замовлення до запуску друку",
+            description = "Оператор також може видалити скасоване замовлення без завдання друку.")
     @ApiResponse(responseCode = "204", description = "Видалено")
     ResponseEntity<Void> delete(Authentication auth, @PathVariable long id) {
         orders.delete(actor(auth), id);
@@ -94,7 +95,7 @@ class OrderApiController {
     @PostMapping(path = "/{id}/job/start", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Запустити друк і списати матеріал. Доступно оператору")
     @ApiResponse(responseCode = "201", description = "Завдання створено. Посилання в заголовку Location")
-    @ApiResponse(responseCode = "409", description = "Невідповідний стан, несумісний або зайнятий принтер чи нестача матеріалу")
+    @ApiResponse(responseCode = "409", description = "Невідповідний стан, невідома маса, недоступний принтер чи нестача матеріалу")
     ResponseEntity<JobView> start(Authentication auth, @PathVariable long id, @Valid @RequestBody StartInput input) {
         JobView job = orders.start(actor(auth), id, input.printerId());
         URI location = ServletUriComponentsBuilder.fromCurrentContextPath()

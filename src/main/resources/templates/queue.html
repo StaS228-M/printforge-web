@@ -43,7 +43,7 @@
         <span class="queue-measurements">
           <span th:text="${@webFormat.grams(item.grams)}"></span>
           <span aria-hidden="true"> · </span>
-          <span th:text="${@webFormat.money(item.price)}"></span>
+          <span th:text="${@webFormat.orderPrice(item.price)}"></span>
         </span>
         <time class="queue-date" th:attr="datetime=${item.createdAt}" th:text="${@webFormat.date(item.createdAt)}"></time>
         <svg aria-hidden="true"><use th:href="@{/img/icons.svg#arrow}"></use></svg>

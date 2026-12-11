@@ -23,6 +23,10 @@
       <strong th:text="${overview.completed}"></strong><span>Завершені</span>
       <svg aria-hidden="true"><use th:href="@{/img/icons.svg#arrow}"></use></svg>
     </a>
+    <a th:href="${viewer.operator} ? @{/queue(status='CANCELLED')} : @{/orders(status='CANCELLED')}">
+      <strong th:text="${overview.cancelled}"></strong><span>Скасовані</span>
+      <svg aria-hidden="true"><use th:href="@{/img/icons.svg#arrow}"></use></svg>
+    </a>
   </nav>
 
   <div class="bench-grid" th:if="${viewer.operator}">

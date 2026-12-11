@@ -27,8 +27,14 @@ class ApiProblems {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ProblemDetail validation(MethodArgumentNotValidException error) {
         Map<String, String> fields = new LinkedHashMap<>();
-        error.getBindingResult().getFieldErrors().forEach(field ->
-                fields.putIfAbsent(field.getField(), field.getDefaultMessage()));
+        error.getBindingResult().getFieldErrors().forEach(field -> {
+            String name = switch (field.getField()) {
+                case "massSpecified" -> "grams";
+                case "modelUrlValid" -> "modelUrl";
+                default -> field.getField();
+            };
+            fields.putIfAbsent(name, field.getDefaultMessage());
+        });
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Перевірте введені дані");
         problem.setProperty("errors", fields);
         return problem;

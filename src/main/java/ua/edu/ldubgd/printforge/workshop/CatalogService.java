@@ -5,6 +5,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 
+import static java.util.stream.Collectors.toMap;
 import static ua.edu.ldubgd.printforge.workshop.WorkshopDtos.*;
 import static ua.edu.ldubgd.printforge.workshop.WorkshopException.*;
 
@@ -90,15 +91,21 @@ public class CatalogService {
         return new PrinterView(printer.getId(), printer.getName(), false, List.of());
     }
 
-    /** Lists available printers compatible with the selected order material. */
-    public List<PrinterView> availablePrinters(long materialId) {
+    /** Returns current inventory and the active assignments of compatible printers. */
+    public DispatchOptions dispatchOptions(long materialId) {
         Material material = materials.findById(materialId)
                 .orElseThrow(() -> notFound("Матеріал не знайдено"));
-        Set<Long> busy = Set.copyOf(jobs.findBusyPrinterIds());
-        return material.getPrinters().stream().filter(printer -> !busy.contains(printer.getId()))
+        MaterialView inventory = view(material);
+        if (inventory.printerIds().isEmpty()) {
+            return new DispatchOptions(inventory, List.of());
+        }
+        Map<Long, Long> activeOrders = jobs.findActiveForPrinters(inventory.printerIds()).stream()
+                .collect(toMap(job -> job.printer.getId(), job -> job.order.id));
+        List<PrinterSlot> slots = material.getPrinters().stream()
                 .sorted(Comparator.comparing(Printer::getName))
-                .map(printer -> new PrinterView(printer.getId(), printer.getName(), false, List.of(material.getName())))
+                .map(printer -> new PrinterSlot(printer.getId(), printer.getName(), activeOrders.get(printer.getId())))
                 .toList();
+        return new DispatchOptions(inventory, slots);
     }
 
     private List<PrinterView> printerViews(Set<Long> busy, List<Material> catalog) {

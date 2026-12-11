@@ -86,6 +86,8 @@ class WorkshopRepositoryTest {
         PrintOrder order = addOrder(client, "Деталь", IN_PROGRESS);
         PrintJob job = jobs.save(new PrintJob(order, prusa, Instant.parse("2026-12-08T10:00:00Z")));
         assertThat(jobs.findBusyPrinterIds()).containsExactly(prusa.id);
+        assertThat(catalog.dispatchOptions(pla.id).printers())
+                .containsExactly(new PrinterSlot(prusa.id, prusa.getName(), order.id));
         assertThat(materials.supports(pla.id, prusa.id)).isTrue();
         job.finishedAt = Instant.parse("2026-12-08T11:00:00Z");
         jobs.flush();
@@ -191,6 +193,54 @@ class WorkshopRepositoryTest {
         em.clear();
         assertThat(orders.findById(orderId)).isEmpty();
         assertThat(events.findByOrderIdOrderByOccurredAtAscIdAsc(orderId)).isEmpty();
+    }
+
+    @Test
+    void deferredMassHasNoPriceUntilTheOperatorEntersIt() {
+        Actor customer = new Actor(client.getEmail(), false);
+        String link = "https://models.example.test/part.stl";
+        long orderId = service.create(customer, new OrderInput("Кріплення", "", pla.id, null, true, link)).id();
+        long materialId = pla.id;
+        long printerId = prusa.id;
+        em.flush();
+        em.clear();
+
+        OrderView waiting = service.get(customer, orderId);
+        assertThat(waiting.grams()).isNull();
+        assertThat(waiting.price()).isNull();
+        assertThat(waiting.modelUrl()).isEqualTo(link);
+        assertThatThrownBy(() -> service.start(operator, orderId, printerId))
+                .isInstanceOf(WorkshopException.class).hasMessageContaining("Уточніть масу");
+        assertThat(catalog.material(materialId).stockGrams()).isEqualTo(500);
+
+        OrderView updated = service.update(operator, orderId, new OrderInput("Кріплення", "", materialId, 150, false, link));
+        assertThat(updated.price()).isEqualByComparingTo("135.00");
+        service.start(operator, orderId, printerId);
+        assertThat(catalog.material(materialId).stockGrams()).isEqualTo(350);
+    }
+
+    @Test
+    void theOperatorCanDeleteAnUnprintedCancellationButKeepsPrintHistory() {
+        Actor customer = new Actor(client.getEmail(), false);
+        Actor anotherCustomer = new Actor(otherClient.getEmail(), false);
+        long cancelled = service.create(customer, new OrderInput("Корпус", "", pla.id, 50)).id();
+        service.cancel(customer, cancelled);
+        assertThat(service.overview(customer).cancelled()).isEqualTo(1);
+        assertThat(service.overview(anotherCustomer).cancelled()).isZero();
+        assertThat(service.history(customer, cancelled)).extracting(OrderEventView::title)
+                .containsExactly("Замовлення створено", "Замовлення скасовано");
+        assertThatThrownBy(() -> service.delete(customer, cancelled)).isInstanceOf(WorkshopException.class);
+        service.delete(operator, cancelled);
+        em.flush();
+        assertThat(orders.existsById(cancelled)).isFalse();
+        assertThat(events.findByOrderIdOrderByOccurredAtAscIdAsc(cancelled)).isEmpty();
+
+        long started = service.create(customer, new OrderInput("Підставка", "", pla.id, 50)).id();
+        service.start(operator, started, prusa.id);
+        service.cancel(operator, started);
+        assertThatThrownBy(() -> service.delete(operator, started)).isInstanceOf(WorkshopException.class);
+        assertThat(service.get(customer, started).status()).isEqualTo(CANCELLED);
+        assertThat(service.job(customer, started).finishedAt()).isNotNull();
     }
 
     @Test

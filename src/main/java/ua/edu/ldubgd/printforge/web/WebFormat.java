@@ -9,7 +9,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
-@Component
+@Component("webFormat")
 public class WebFormat {
     private static final Locale UKRAINIAN = Locale.forLanguageTag("uk-UA");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMM, HH:mm", UKRAINIAN)
@@ -26,7 +26,11 @@ public class WebFormat {
         return format.format(amount) + " ₴";
     }
 
-    public String grams(int amount) {
-        return NumberFormat.getIntegerInstance(UKRAINIAN).format(amount) + " г";
+    public String orderPrice(BigDecimal amount) {
+        return amount == null ? "Ціна після уточнення" : money(amount);
+    }
+
+    public String grams(Integer amount) {
+        return amount == null ? "Маса уточнюється" : NumberFormat.getIntegerInstance(UKRAINIAN).format(amount) + " г";
     }
 }

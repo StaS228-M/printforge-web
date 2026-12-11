@@ -15,4 +15,8 @@ public enum OrderStatus {
     public String getLabel() {
         return label;
     }
+
+    public boolean canDelete(boolean operator, boolean hasPrintJob) {
+        return !hasPrintJob && (this == PENDING || (operator && this == CANCELLED));
+    }
 }

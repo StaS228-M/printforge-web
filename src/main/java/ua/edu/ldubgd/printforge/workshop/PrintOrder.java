@@ -22,11 +22,13 @@ public class PrintOrder {
     @Column(nullable = false, length = 1200)
     String description;
 
-    @Column(nullable = false)
-    int grams;
+    Integer grams;
 
-    @Column(nullable = false, precision = 12, scale = 2)
+    @Column(precision = 12, scale = 2)
     BigDecimal price;
+
+    @Column(length = 2048)
+    String modelUrl;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)

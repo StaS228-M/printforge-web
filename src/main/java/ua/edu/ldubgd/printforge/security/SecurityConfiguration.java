@@ -71,7 +71,7 @@ public class SecurityConfiguration {
     SecurityFilterChain webSecurity(HttpSecurity http) {
         return http.authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
-                        .requestMatchers("/login", "/css/**", "/img/**", "/fonts/**", "/favicon.ico", "/error",
+                        .requestMatchers("/login", "/css/**", "/js/**", "/img/**", "/fonts/**", "/favicon.ico", "/error",
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/actuator/health").permitAll()
                         .requestMatchers("/queue", "/queue/**", "/materials", "/materials/**", "/printers", "/printers/**")
                         .hasRole("OPERATOR")
